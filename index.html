@@ -180,6 +180,9 @@ dialog::backdrop{background:rgb(0 0 0/.45)}
 <script src="zxing-reader.js"></script>
 <script>
 {
+// 何が起きたか画面に出す（スマホでは開発ツールが見られないため）
+window.addEventListener('error', e => { const t = document.getElementById('status'); if (t) { t.textContent = 'エラー：' + (e.message || e); t.className = 'bad'; } });
+window.addEventListener('unhandledrejection', e => { const t = document.getElementById('status'); if (t) { t.textContent = 'エラー：' + ((e.reason && (e.reason.message || e.reason.name)) || e.reason); t.className = 'bad'; } });
 let DATA = [];
 try { DATA = JSON.parse(localStorage.getItem('box-data') || '[]'); } catch (e) {}
 const DNAME = localStorage.getItem('box-data-name') || '';
@@ -195,6 +198,7 @@ document.getElementById('dataFile').addEventListener('change', async e => {
 if (DNAME) document.getElementById('dataName').textContent = 'データ：' + DNAME;
 if (!DATA.length) {
   document.querySelector('main').innerHTML = '<div class="wrap"><div class="box" style="margin-top:18px"><h2>データが入っていません</h2><p>上の「データを読み込む」で、マイチャットのデータファイル（.json）を選んでください。データはこの端末の中だけに保存し、どこにも送りません。</p></div></div>';
+  for (const id of ['poLive', 'poPhoto']) { const el = document.getElementById(id); if (el) el.addEventListener('click', ev => { ev.preventDefault(); alert('先に上の「データを読み込む」で、マイチャットのデータファイル（.json）を選んでください。'); }); }
   throw new Error('no data');
 }
 const $ = s => document.querySelector(s);
