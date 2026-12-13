@@ -43,7 +43,7 @@ header h1{font-size:clamp(26px,6vw,40px);flex:1 1 260px}
   <div class="start">
     <form class="fcbar" id="poForm">
       <label for="poIn" class="note">ピッキングリストのPO番号</label>
-      <input id="poIn" list="poList" autocomplete="off" autocapitalize="characters" placeholder="例 222CGH8S"><datalist id="poList"></datalist>
+      <input id="poIn" list="poList" autocomplete="off" autocapitalize="characters" placeholder="ここを押してハンディでスキャン（例 222CGH8S）"><datalist id="poList"></datalist>
       <button class="sec" type="submit">開く</button>
       <button class="pri" type="button" id="poLive">カメラで読む</button>
       <label class="btn" style="display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:8px;cursor:pointer;border:1px solid var(--rule)">写真で読む<input id="poPhoto" type="file" accept="image/*" capture="environment" hidden></label>
@@ -511,13 +511,31 @@ async function onPo(file) {
   else say('バーコードが読めませんでした。ページの一番上のバーコードに近づいて撮るか、下の一覧からPOを選んでください。', 'bad');
 }
 function openPo(p) { S.fc = p.fc; save(); render(); say(`PO ${p.po} の納品先は ${p.fc} です。`, 'good'); }
-$('#poForm').addEventListener('submit', e => {
-  e.preventDefault();
-  const v = $('#poIn').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
-  if (!v) return;
-  const hit = DATA.find(p => p.po === v);
-  if (hit) { $('#poIn').value = ''; openPo(hit); }
-  else say(`PO ${v} は見つかりませんでした。番号を確かめてください。`, 'bad');
+// PO 番号・エアロジの注文ID（ピッキングリスト上のバーコード）のどちらでも探す
+function findPo(raw) {
+  const t = String(raw || '').trim().toUpperCase();
+  if (!t) return null;
+  const v = t.replace(/[^A-Z0-9]/g, '');
+  const d = t.replace(/\D/g, '');
+  return DATA.find(p => p.po === v) || DATA.find(p => v.includes(p.po) || (p.slip && d && String(+d) === p.slip)) || null;
+}
+function submitPo() {
+  const raw = $('#poIn').value;
+  if (!raw.trim()) return;
+  const hit = findPo(raw);
+  $('#poIn').value = '';
+  if (hit) openPo(hit);
+  else say(`${raw.trim()} に当たる PO が見つかりませんでした。番号を確かめてください。`, 'bad');
+  $('#poIn').focus();
+}
+$('#poForm').addEventListener('submit', e => { e.preventDefault(); clearTimeout(poTimer); submitPo(); });
+// ハンディのスキャン：Enter が来ればそこで、来なくても入力が0.3秒止まったら自動で開く
+let poTimer = null;
+$('#poIn').addEventListener('input', () => {
+  clearTimeout(poTimer);
+  const v = $('#poIn').value.trim();
+  if (v.length < 6) return;
+  poTimer = setTimeout(() => { if (findPo(v)) submitPo(); }, 300);
 });
 
 // --- イベント ---
