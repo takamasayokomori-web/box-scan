@@ -183,6 +183,21 @@ dialog::backdrop{background:rgb(0 0 0/.45)}
 // 何が起きたか画面に出す（スマホでは開発ツールが見られないため）
 window.addEventListener('error', e => { const t = document.getElementById('status'); if (t) { t.textContent = 'エラー：' + (e.message || e); t.className = 'bad'; } });
 window.addEventListener('unhandledrejection', e => { const t = document.getElementById('status'); if (t) { t.textContent = 'エラー：' + ((e.reason && (e.reason.message || e.reason.name)) || e.reason); t.className = 'bad'; } });
+// リンクの # の後ろにデータが付いていれば読み込む（# 以降はサーバーに送られないので、データは GitHub に載らない）
+if (location.hash.startsWith('#d=')) {
+  (async () => {
+    try {
+      const b64 = location.hash.slice(3).replace(/-/g, '+').replace(/_/g, '/');
+      const bin = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+      const txt = await new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
+      const j = JSON.parse(txt); const d = Array.isArray(j) ? j : j.data;
+      if (!Array.isArray(d) || !d.length) throw 0;
+      localStorage.setItem('box-data', JSON.stringify(d)); localStorage.setItem('box-data-name', j.name || 'リンク');
+    } catch (e) { alert('リンクのデータを読めませんでした。'); }
+    history.replaceState(null, '', location.pathname); location.reload();
+  })();
+  throw new Error('loading data');
+}
 let DATA = [];
 try { DATA = JSON.parse(localStorage.getItem('box-data') || '[]'); } catch (e) {}
 const DNAME = localStorage.getItem('box-data-name') || '';
