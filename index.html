@@ -462,11 +462,20 @@ function openDlg(btns) {
 }
 
 // 送り状 → 箱を確定
-function normShip(t) { const d = String(t).replace(/\D/g, ''); return d.length >= 10 ? d : null; }
+// 送り状番号：ヤマトは12桁で、最後の1桁＝前11桁を7で割った余り。ピッキングリスト上部の注文ID などは受け付けない
+function yamatoOk(d) { return /^\d{12}$/.test(d) && Number(BigInt(d.slice(0, 11)) % 7n) === +d[11]; }
+function normShip(t) {
+  const d = String(t).replace(/\D/g, '');
+  if (d.length < 10) return null;
+  const slips = new Set(DATA.map(p => p.slip).filter(Boolean));
+  if (slips.has(String(+d))) return null;          // ピッキングリストの注文ID
+  return d;
+}
 function closeBox(ship) {
   const fc = S.fc, cur = S.open[fc] || [];
   if (!cur.length) { say('箱が空です。先に商品を入れてください。', 'bad'); return; }
   if (S.boxes.some(b => b.ship === ship)) { say('この送り状はもう使われています。別の送り状を使ってください。', 'bad'); return; }
+  if (!yamatoOk(ship) && !confirm(`${ship} はヤマトの送り状番号の形（12桁・最後の1桁の検査）に合いません。このまま箱を確定しますか？`)) { say('箱の確定をやめました。送り状のバーコードを読み直してください。', 'bad'); return; }
   const no = S.boxes.filter(b => b.fc === fc).length + 1;
   S.boxes.push({ fc, no, ship, lines: cur, at: new Date().toLocaleString('ja-JP') });
   S.open[fc] = [];
@@ -477,7 +486,7 @@ async function onShip(file) {
   let codes = [];
   try { codes = await readFile(file, SHIPF, 10); } catch (e) {}
   const nums = [...new Set(codes.map(normShip).filter(Boolean))];
-  if (!nums.length) { say('送り状のバーコードが読めませんでした。手で番号を入れることもできます。', 'bad'); return; }
+  if (!nums.length) { say(codes.length ? 'ピッキングリストのバーコードを読みました。送り状のバーコードを読んでください。' : '送り状のバーコードが読めませんでした。手で番号を入れることもできます。', 'bad'); return; }
   if (nums.length === 1) return closeBox(nums[0]);
   $('#dlgTitle').textContent = '送り状の番号を選んでください';
   $('#dlgBody').innerHTML = '<p class="note">写真に複数の番号が写っていました。</p>';
@@ -538,7 +547,7 @@ $('#prodLive').addEventListener('click', () => liveScan(`商品を1点読んで�
   say(`${t} はこの納品先の発注にありません（違う商品の可能性）`, 'bad'); return true;
 }, true));
 $('#shipLive').addEventListener('click', () => liveScan('送り状のバーコード', SHIPF, t => {
-  const n = normShip(t); if (!n) return true;
+  const n = normShip(t); if (!n) { say('これは送り状ではありません（ピッキングリストのバーコードなど）。送り状のバーコードに合わせてください。', 'bad'); return true; }
   closeBox(n); return false;
 }, true));
 $('#fc').addEventListener('change', e => { S.fc = e.target.value; save(); render(); say(''); });
