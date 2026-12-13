@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>箱詰めスキャン</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Source+Serif+4:opsz,wght@8..60,600&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#10191e);--ink:light-dark(#121212,#eef2f4);--mut:light-dark(#5b6670,#9fb0ba);--red:#e3120b;--sl:light-dark(#2e6f8e,#7fb6d0);--pan:light-dark(#e3ecf0,#1b2a32);--rule:light-dark(#d4dde2,#2b3c46);--ok:light-dark(#1d7a46,#5fc98d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,"Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Source Serif 4","Noto Sans JP",serif;font-weight:600;line-height:1.1;margin:0}
+button,select,input{font:inherit;font-size:16px}
+button{min-height:44px;border-radius:8px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);padding:0 14px;cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible,label.btn:focus-within{outline:3px solid var(--sl);outline-offset:2px}
+.pri{background:var(--red);border-color:var(--red);color:#fff;font-weight:700}
+.sec{background:var(--sl);border-color:var(--sl);color:light-dark(#fff,#10191e);font-weight:600}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+.note{font-size:13px;color:var(--mut)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{border-bottom:1px solid var(--rule)}
+header .wrap{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:end;padding-top:14px;padding-bottom:12px}
+.tab{background:var(--red);color:#fff;font:700 13px Inter,sans-serif;padding:3px 8px;border-radius:3px}
+header h1{font-size:clamp(26px,6vw,40px);flex:1 1 260px}
+.fcbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.fcbar select,.fcbar input{min-height:44px;border-radius:8px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);padding:0 10px;max-width:100%}
+.fcbar input{width:10em;text-transform:uppercase}
+.start{flex-basis:100%;display:grid;gap:8px}
+.fcnow{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.fcnow b{font:700 clamp(28px,8vw,40px) Inter,sans-serif;line-height:1;color:var(--red)}
+.warn{font-size:14px;font-weight:600;color:var(--red)}
+</style>
+<header><div class="wrap">
+  <div style="flex-basis:100%"><span class="tab">PO 箱詰め（試作）</span> <label class="btn" style="display:inline-flex;align-items:center;min-height:36px;padding:0 12px;border-radius:8px;cursor:pointer;border:1px solid var(--rule);font-size:14px;margin-left:8px">データを読み込む<input id="dataFile" type="file" accept=".json,application/json" hidden></label> <span id="dataName" class="note"></span></div>
+  <h1>箱詰めスキャン</h1>
+  <div class="start">
+    <form class="fcbar" id="poForm">
+      <label for="poIn" class="note">ピッキングリストのPO番号</label>
+      <input id="poIn" list="poList" autocomplete="off" autocapitalize="characters" placeholder="例 222CGH8S"><datalist id="poList"></datalist>
+      <button class="sec" type="submit">開く</button>
+      <button class="pri" type="button" id="poLive">カメラで読む</button>
+      <label class="btn" style="display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:8px;cursor:pointer;border:1px solid var(--rule)">写真で読む<input id="poPhoto" type="file" accept="image/*" capture="environment" hidden></label>
+    </form>
+    <div class="fcnow"><span class="note">納品先</span><b id="fcBig"></b><span id="fcPos" class="note"></span></div>
+    <div id="fcWarn" class="warn"></div>
+    <details class="note"><summary>納品先を一覧から選ぶ</summary><select id="fc" aria-label="納品先（FC）" style="margin-top:6px"></select></details>
+  </div>
+</div></header>
+
+<style>
+main .wrap{display:grid;gap:20px;grid-template-columns:minmax(0,1fr);padding-top:18px;padding-bottom:40px}
+@media(min-width:900px){main .wrap{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}}
+.box{background:var(--pan);border-radius:14px;padding:16px}
+.boxhead{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+.boxno{font-family:"Source Serif 4",serif;font-size:clamp(34px,9vw,52px);line-height:1}
+.acts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0}
+.acts label{display:flex;align-items:center;justify-content:center;text-align:center;min-height:64px;border-radius:10px;cursor:pointer;padding:6px 10px;line-height:1.3}
+.manual{display:flex;gap:8px}
+.manual input{flex:1;min-height:44px;border-radius:8px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);padding:0 12px}
+ul.lines{list-style:none;padding:0;margin:12px 0 0}
+ul.lines li{display:flex;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--rule)}
+.nm{flex:1}.nm b{display:block;font-weight:600;line-height:1.35}.nm span{font-size:13px;color:var(--mut)}
+.q{font:700 22px Inter,sans-serif;min-width:2.2em;text-align:center}
+.sm{min-width:44px;padding:0}
+.del{color:var(--red)}
+.empty{padding:18px 0 6px;color:var(--mut)}
+.close{width:100%;min-height:56px;margin-top:14px;font-size:18px}
+#status{position:fixed;left:12px;right:12px;bottom:12px;z-index:20;min-height:0;margin:0;padding:12px 14px;border-radius:10px;font-weight:600;background:light-dark(#121212,#eef2f4);color:light-dark(#fff,#10191e);box-shadow:0 4px 18px rgba(0,0,0,.25)}
+#status:empty{display:none}
+#status.bad{background:var(--red);color:#fff}#status.good{background:var(--ok);color:#fff}
+</style>
+<main><div class="wrap">
+<section aria-labelledby="curTitle">
+  <div class="box">
+    <div class="boxhead">
+      <h2 id="curTitle" class="boxno">箱 –</h2>
+      <span id="curInfo" class="note"></span>
+    </div>
+    <div class="acts">
+      <label class="pri">写真でまとめて読む<input id="multi" type="file" accept="image/*" capture="environment" hidden></label>
+      <label class="sec">1個だけ読む<input id="single" type="file" accept="image/*" capture="environment" hidden></label>
+      <button type="button" class="pri" id="prodLive" style="grid-column:1/-1;min-height:64px;border-radius:10px">カメラで続けて読む（線に合わせるだけ）</button>
+    </div>
+    <form class="manual" id="manualForm">
+      <input id="manual" inputmode="numeric" autocomplete="off" placeholder="JANを入力（スキャナー可）" aria-label="JANを入力">
+      <button class="sec" type="submit">追加</button>
+    </form>
+    <div id="status" role="status" aria-live="polite"></div>
+    <ul class="lines" id="curLines"></ul>
+    <label class="btn pri close" style="display:flex;align-items:center;justify-content:center;border-radius:8px;cursor:pointer">送り状を読んで箱を確定<input id="ship" type="file" accept="image/*" capture="environment" hidden></label>
+    <button id="shipLive" type="button" class="sec" style="width:100%;margin-top:8px">カメラで送り状を読む</button>
+    <button id="shipManual" type="button" style="width:100%;margin-top:8px">送り状番号を手で入れて確定</button>
+  </div>
+</section>
+
+<style>
+.pick h2,.done h2{font-size:24px;margin:0 0 6px}
+.prog{display:flex;gap:16px;flex-wrap:wrap;margin-bottom:8px}
+.prog div{font-size:13px;color:var(--mut)}.prog b{display:block;font:700 28px Inter,sans-serif;color:var(--ink)}
+.bar{height:8px;background:var(--pan);border-radius:4px;overflow:hidden;margin:4px 0 10px}.bar i{display:block;height:100%;background:var(--sl)}
+table{width:100%;border-collapse:collapse}
+th{font-size:13px;color:var(--mut);font-weight:600;text-align:start;white-space:nowrap;border-bottom:1px solid var(--rule);padding:6px 6px}
+td{border-bottom:1px solid var(--rule);padding:8px 6px;vertical-align:top}
+td.n{text-align:end;font-variant-numeric:tabular-nums;font-weight:600}
+tr.full td{color:var(--mut)}tr.over td.n{color:var(--red)}
+.ok{color:var(--ok)}
+</style>
+<section class="pick" aria-labelledby="pickTitle">
+  <h2 id="pickTitle">ピッキングリスト</h2>
+  <div class="prog" id="prog"></div>
+  <div class="bar"><i id="barFill" style="width:0"></i></div>
+  <table><thead><tr><th>商品</th><th>PO</th><th style="text-align:end">必要</th><th style="text-align:end">箱詰め</th></tr></thead><tbody id="pickBody"></tbody></table>
+  <p class="note">データは「データを読み込む」で入れます。この端末の中だけに保存し、どこにも送りません。</p>
+</section>
+
+<style>
+.done{grid-column:1/-1}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:14px}
+.card{border:2px solid var(--ink);border-radius:6px;padding:12px;background:var(--bg)}
+.card .top{display:flex;justify-content:space-between;gap:8px;border-bottom:2px solid var(--ink);padding-bottom:6px;margin-bottom:8px}
+.card .fcn{font:700 30px Inter,sans-serif;line-height:1}
+.card .bn{font:700 20px Inter,sans-serif}
+.card ul{margin:6px 0;padding-left:1.1em;font-size:14px}
+.card .test{font-size:12px;color:var(--red);font-weight:700}
+.card .row{display:flex;gap:8px;margin-top:8px}
+.out{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0}
+textarea{width:100%;min-height:120px;font:13px/1.4 ui-monospace,monospace;border:1px solid var(--rule);border-radius:8px;background:var(--pan);color:var(--ink);padding:8px}
+</style>
+<section class="done" aria-labelledby="doneTitle">
+  <h2 id="doneTitle">確定した箱</h2>
+  <p class="note">箱ごとにラベル（試作の見本）を表示します。</p>
+  <div class="cards" id="cards"></div>
+  <div class="out">
+    <button class="sec" id="copyCsv" type="button">箱ごとの中身をCSVでコピー</button>
+    <button id="reset" type="button">この端末の記録をすべて消す</button>
+  </div>
+  <textarea id="csv" readonly aria-label="CSV" hidden></textarea>
+</section>
+</div></main>
+
+<style>
+dialog{border:0;border-radius:16px;padding:0;width:min(560px,94vw);background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:rgb(0 0 0/.45)}
+.dlg{padding:18px}
+.dlg h2{font-size:24px;margin-bottom:6px}
+.dlg .btns{display:flex;gap:10px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap}
+.unk b{color:var(--red)}
+.dlg input[type=text]{width:100%;min-height:44px;border-radius:8px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);padding:0 12px}
+</style>
+<style>
+#live{position:fixed;inset:0;z-index:30;background:#000;color:#fff;display:flex;flex-direction:column}
+#live[hidden]{display:none}
+.lv-top{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;padding-top:max(10px,env(safe-area-inset-top))}
+.lv-top b{font-size:18px}.lv-top button{background:#fff;color:#000;border:0}
+.lv-wrap{position:relative;flex:1;overflow:hidden}
+.lv-wrap video{width:100%;height:100%;object-fit:cover;display:block}
+.lv-band{position:absolute;left:4%;right:4%;top:32.5%;height:35%;border:2px solid rgba(255,255,255,.85);border-radius:12px;box-shadow:0 0 0 9999px rgba(0,0,0,.35)}
+.lv-line{position:absolute;left:6%;right:6%;top:50%;height:3px;background:#e3120b;box-shadow:0 0 8px #e3120b}
+.lv-wrap.hit .lv-band{border-color:#5fc98d;box-shadow:0 0 0 9999px rgba(29,122,70,.35)}
+.lv-msg{padding:14px;padding-bottom:max(14px,env(safe-area-inset-bottom));font-weight:600;font-size:16px;min-height:3.2em}
+</style>
+<div id="live" hidden>
+  <div class="lv-top"><b id="liveTitle"></b><button type="button" id="liveClose">閉じる</button></div>
+  <div class="lv-wrap" id="liveWrap"><video id="liveVideo" playsinline muted autoplay></video><div class="lv-band"></div><div class="lv-line"></div></div>
+  <div class="lv-msg" id="liveMsg">赤い線をバーコードに合わせてください</div>
+</div>
+<dialog id="dlg"><form method="dialog" class="dlg" id="dlgForm">
+  <h2 id="dlgTitle"></h2>
+  <div id="dlgBody"></div>
+  <div class="btns" id="dlgBtns"></div>
+</form></dialog>
+
+<script src="zxing-reader.js"></script>
+<script>
+{
+let DATA = [];
+try { DATA = JSON.parse(localStorage.getItem('box-data') || '[]'); } catch (e) {}
+const DNAME = localStorage.getItem('box-data-name') || '';
+document.getElementById('dataFile').addEventListener('change', async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try {
+    const j = JSON.parse(await f.text()); const d = Array.isArray(j) ? j : j.data;
+    if (!Array.isArray(d) || !d.length || !d[0].po || !d[0].items) throw 0;
+    localStorage.setItem('box-data', JSON.stringify(d)); localStorage.setItem('box-data-name', (j.name || f.name));
+    location.reload();
+  } catch (err) { alert('データファイルを読めませんでした。マイチャットの .json を選んでください。'); }
+});
+if (DNAME) document.getElementById('dataName').textContent = 'データ：' + DNAME;
+if (!DATA.length) {
+  document.querySelector('main').innerHTML = '<div class="wrap"><div class="box" style="margin-top:18px"><h2>データが入っていません</h2><p>上の「データを読み込む」で、マイチャットのデータファイル（.json）を選んでください。データはこの端末の中だけに保存し、どこにも送りません。</p></div></div>';
+  throw new Error('no data');
+}
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const KEY = 'box-pack-v1';
+
+// --- 状態 ---
+let S = { fc: null, open: {}, boxes: [] }; // open[fc] = [{jan,po,qty}], boxes = [{fc,no,ship,lines,at}]
+try { const v = JSON.parse(localStorage.getItem(KEY) || 'null'); if (v && v.boxes) S = v; } catch (e) {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+
+// FC一覧
+const fcs = {};
+for (const p of DATA) (fcs[p.fc] ||= []).push(p);
+const fcList = Object.keys(fcs).sort((a, b) => units(b) - units(a) || a.localeCompare(b));
+function units(fc) { return fcs[fc].reduce((s, p) => s + p.items.reduce((t, i) => t + i.qty, 0), 0); }
+if (!S.fc || !fcs[S.fc]) S.fc = fcList[0];
+
+$('#poList').innerHTML = DATA.map(p => `<option value="${esc(p.po)}">${esc(p.fc)}</option>`).join('');
+$('#fc').innerHTML = fcList.map(f => `<option value="${esc(f)}">${esc(f)}（PO ${fcs[f].length}件・${units(f)}点）</option>`).join('');
+
+// 必要数（FC内の PO×JAN）
+function needs(fc) {
+  const m = [];
+  for (const p of fcs[fc]) for (const i of p.items) m.push({ po: p.po, jan: i.jan, asin: i.asin, name: i.name, need: i.qty });
+  return m;
+}
+function packed(fc) { // 確定済み＋作業中の箱を合わせた PO×JAN の数
+  const c = {};
+  const add = l => { const k = l.po + '|' + l.jan; c[k] = (c[k] || 0) + l.qty; };
+  for (const b of S.boxes) if (b.fc === fc) b.lines.forEach(add);
+  (S.open[fc] || []).forEach(add);
+  return c;
+}
+const nameOf = jan => { for (const p of DATA) for (const i of p.items) if (i.jan === jan) return i.name; return null; };
+
+// JANをPOに割り当て（残りが多いPOから）
+function addJan(jan, qty) {
+  const fc = S.fc, n = needs(fc).filter(x => x.jan === jan);
+  if (!n.length) return false;
+  const cur = (S.open[fc] ||= []);
+  let rest = qty;
+  while (rest > 0) {
+    const c = packed(fc);
+    const t = n.map(x => ({ ...x, left: x.need - (c[x.po + '|' + jan] || 0) })).sort((a, b) => b.left - a.left)[0];
+    const line = cur.find(l => l.po === t.po && l.jan === jan);
+    if (line) line.qty++; else cur.push({ po: t.po, jan, qty: 1 });
+    rest--;
+  }
+  return true;
+}
+
+// --- 描画 ---
+function render() {
+  $('#fc').value = S.fc;
+  const fc = S.fc, cur = S.open[fc] || [];
+  $('#fcBig').textContent = fc;
+  $('#fcPos').textContent = 'PO ' + fcs[fc].map(p => p.po).join('・');
+  const sib = fcList.filter(f => f !== fc && f.slice(0, 3) === fc.slice(0, 3)).sort();
+  $('#fcWarn').textContent = sib.length ? `よく似た納品先があります（${sib.join('・')}）。箱に書くときは ${fc} を確かめてください。` : '';
+  const nextNo = S.boxes.filter(b => b.fc === fc).length + 1;
+  $('#curTitle').textContent = `箱 ${fc}-${nextNo}`;
+  const n = cur.reduce((s, l) => s + l.qty, 0);
+  $('#curInfo').textContent = n ? `この箱に ${n} 点` : '空の箱';
+  $('#curLines').innerHTML = cur.length ? cur.map((l, i) => `<li>
+      <div class="nm"><b>${esc(nameOf(l.jan) || l.jan)}</b><span>${esc(l.jan)} ／ PO ${esc(l.po)}</span></div>
+      <button type="button" class="sm" data-a="minus" data-i="${i}" aria-label="1個減らす">−</button>
+      <span class="q">${l.qty}</span>
+      <button type="button" class="sm" data-a="plus" data-i="${i}" aria-label="1個増やす">＋</button>
+      <button type="button" class="sm del" data-a="del" data-i="${i}" aria-label="この行を消す">消す</button></li>`).join('')
+    : '<li class="empty">まだ何も入っていません。写真でまとめて読むか、1個ずつ読んでください。</li>';
+
+  const c = packed(fc), rows = needs(fc);
+  const need = rows.reduce((s, r) => s + r.need, 0), got = rows.reduce((s, r) => s + Math.min(r.need, c[r.po + '|' + r.jan] || 0), 0);
+  const boxes = S.boxes.filter(b => b.fc === fc).length;
+  $('#prog').innerHTML = `<div><b>${got}/${need}</b>箱詰め済み</div><div><b>${need - got}</b>残り</div><div><b>${boxes}</b>確定した箱</div>`;
+  $('#barFill').style.width = (need ? got / need * 100 : 0) + '%';
+  $('#pickBody').innerHTML = rows.map(r => {
+    const g = c[r.po + '|' + r.jan] || 0;
+    const cls = g > r.need ? 'over' : g === r.need ? 'full' : '';
+    return `<tr class="${cls}"><td>${esc(r.name)}<br><span class="note">${esc(r.jan)}</span></td><td>${esc(r.po)}</td><td class="n">${r.need}</td><td class="n">${g === r.need ? '<span class="ok">✓ ' + g + '</span>' : g}</td></tr>`;
+  }).join('');
+
+  const mine = S.boxes.filter(b => b.fc === fc);
+  $('#cards').innerHTML = mine.length ? mine.map(b => `<article class="card">
+      <div class="top"><span class="fcn">${esc(b.fc)}</span><span class="bn">${b.no} / ${mine.length}</span></div>
+      <div class="note">PO ${esc([...new Set(b.lines.map(l => l.po))].join('・'))}</div>
+      <div class="note">送り状 ${esc(b.ship)}</div>
+      <ul>${b.lines.map(l => `<li>${esc(nameOf(l.jan) || l.jan)} × ${l.qty}</li>`).join('')}</ul>
+      <div class="test">見本です（本番のラベルではありません）</div>
+      <div class="row"><button type="button" data-a="reopen" data-no="${b.no}">箱を開け直す</button></div>
+    </article>`).join('') : '<p class="note">まだ確定した箱はありません。</p>';
+}
+
+function say(msg, cls) { const s = $('#status'); s.textContent = msg; s.className = cls || ''; if (!$('#live').hidden) $('#liveMsg').textContent = msg || '赤い線をバーコードに合わせてください'; }
+
+// --- カメラで続けて読む（赤い線に合わせると自動で読む） ---
+async function liveScan(title, formats, onHit, cont) {
+  let st;
+  say('カメラを起動しています…');
+  try {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw { name: 'カメラの機能がこのページに渡されていません' };
+    st = await Promise.race([
+      navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false }),
+      new Promise((_, rej) => setTimeout(() => rej({ name: '6秒待っても許可の画面が出ませんでした' }), 6000))
+    ]);
+    say('');
+  } catch (e) {
+    say('このページではカメラを直接使えませんでした（' + (e && e.name || e) + '）。「写真で読む」を使ってください。', 'bad');
+    return;
+  }
+  await zx();
+  const ov = $('#live'), v = $('#liveVideo'), wrap = $('#liveWrap');
+  $('#liveTitle').textContent = title; $('#liveMsg').textContent = '赤い線をバーコードに合わせてください';
+  v.srcObject = st; ov.hidden = false;
+  try { await v.play(); } catch (e) {}
+  const cv = document.createElement('canvas'), cx = cv.getContext('2d', { willReadFrequently: true });
+  const last = {}; let stop = false, timer = 0;
+  const end = () => { stop = true; clearTimeout(timer); st.getTracks().forEach(t => t.stop()); v.srcObject = null; ov.hidden = true; };
+  $('#liveClose').onclick = end;
+  const tick = async () => {
+    if (stop) return;
+    if (v.videoWidth) {
+      // 画面の白い枠（縦の真ん中35%）だけを読む
+      const w = v.videoWidth, h = v.videoHeight, bh = Math.round(h * 0.35), y = Math.round((h - bh) / 2);
+      cv.width = w; cv.height = bh; cx.drawImage(v, 0, y, w, bh, 0, 0, w, bh);
+      try {
+        const r = await ZXingWASM.readBarcodes(cx.getImageData(0, 0, w, bh), { formats, maxNumberOfSymbols: 1, tryHarder: true });
+        const t = (r.find(x => x.isValid !== false) || {}).text;
+        const now = performance.now();
+        if (t && (!last[t] || now - last[t] > 1500)) {
+          last[t] = now;
+          if (navigator.vibrate) navigator.vibrate(60);
+          wrap.classList.add('hit'); setTimeout(() => wrap.classList.remove('hit'), 350);
+          const keep = await onHit(t);
+          if (!cont || keep === false) { end(); return; }
+        }
+      } catch (e) {}
+    }
+    timer = setTimeout(tick, 120);
+  };
+  tick();
+}
+
+// --- バーコード読み取り ---
+let ready = null;
+function zx() {
+  if (!ready) {
+    ZXingWASM.prepareZXingModule({ overrides: { locateFile: (p, pre) => p.endsWith('.wasm') ? new URL('zxing_reader.wasm', document.baseURI).href : pre + p } });
+    ready = Promise.resolve();
+  }
+  return ready;
+}
+async function readFile(file, formats, max) {
+  await zx();
+  const bmp = await createImageBitmap(file);
+  // 細いバーは縮めると消えるので、大きいまま → 小さく、の順に試す（画面を撮ったときも読めるように）
+  let out = [];
+  for (const lim of [4000, 2400, 1400]) {
+    const sc = Math.min(1, lim / Math.max(bmp.width, bmp.height));
+    const cv = document.createElement('canvas');
+    cv.width = Math.round(bmp.width * sc); cv.height = Math.round(bmp.height * sc);
+    const cx = cv.getContext('2d'); cx.drawImage(bmp, 0, 0, cv.width, cv.height);
+    const img = cx.getImageData(0, 0, cv.width, cv.height);
+    const r = await ZXingWASM.readBarcodes(img, { formats, maxNumberOfSymbols: max, tryHarder: true });
+    const got = r.filter(x => x.isValid !== false).map(x => x.text);
+    if (got.length > out.length) out = got;
+    if (out.length && (max === 1 || formats !== PRODUCT)) break;
+  }
+  return formats === PRODUCT ? out.filter(t => /^\d{8,14}$/.test(t)) : out;
+}
+const PRODUCT = ['EAN-13', 'EAN-8', 'UPC-A', 'UPC-E', 'Code39'];  // Code39：エアロジのピッキングリストの JAN バーコード
+const SHIPF = ['Codabar', 'Code128', 'ITF', 'Code39', 'QRCode'];
+
+// まとめて読む → 確認ダイアログ
+async function onProducts(file, single) {
+  say('読み取り中…');
+  let codes;
+  try { codes = await readFile(file, PRODUCT, single ? 1 : 80); } catch (e) { say('画像を読めませんでした。もう一度撮ってください。', 'bad'); return; }
+  // ピッキングリストの上のバーコード（エアロジの注文ID）は商品ではないので外す
+  const slips = new Set(DATA.map(p => p.slip).filter(Boolean));
+  codes = codes.filter(c => !slips.has(String(+c)));
+  if (!codes.length) { say('バーコードが見つかりませんでした。近づいて撮り直してください。', 'bad'); return; }
+  const cnt = {};
+  codes.forEach(c => cnt[c] = (cnt[c] || 0) + 1);
+  const known = Object.keys(cnt).filter(j => needs(S.fc).some(x => x.jan === j));
+  const unknown = Object.keys(cnt).filter(j => !known.includes(j));
+  $('#dlgTitle').textContent = `${codes.length} 個読み取りました`;
+  $('#dlgBody').innerHTML = `<ul class="lines">${known.map(j => `<li>
+      <div class="nm"><b>${esc(nameOf(j))}</b><span>${esc(j)}</span></div>
+      <button type="button" class="sm" data-d="-" data-j="${esc(j)}" aria-label="減らす">−</button>
+      <span class="q" id="dq-${esc(j)}">${cnt[j]}</span>
+      <button type="button" class="sm" data-d="+" data-j="${esc(j)}" aria-label="増やす">＋</button></li>`).join('')}
+    ${unknown.map(j => `<li class="unk"><div class="nm"><b>この納品先の発注にない商品</b><span>${esc(j)} × ${cnt[j]}（入れません）</span></div></li>`).join('')}</ul>
+    <p class="note">写っていない商品は数えられません。数が違うときは ＋／− で直してください。</p>`;
+  const q = { ...cnt };
+  $('#dlgBody').onclick = e => {
+    const b = e.target.closest('button[data-d]'); if (!b) return;
+    const j = b.dataset.j; q[j] = Math.max(0, q[j] + (b.dataset.d === '+' ? 1 : -1));
+    document.getElementById('dq-' + j).textContent = q[j];
+  };
+  openDlg([['やめる', ''], [known.length ? '箱に入れる' : '閉じる', 'pri', () => {
+    let n = 0; for (const j of known) if (q[j] > 0) { addJan(j, q[j]); n += q[j]; }
+    save(); render(); say(n ? `${n} 点を箱に入れました。` : '何も入れませんでした。', n ? 'good' : '');
+  }]]);
+}
+
+function openDlg(btns) {
+  $('#dlgBtns').innerHTML = btns.map((b, i) => `<button type="button" class="${b[1]}" data-k="${i}">${esc(b[0])}</button>`).join('');
+  $('#dlgBtns').onclick = e => { const b = e.target.closest('button[data-k]'); if (!b) return; $('#dlg').close(); const f = btns[+b.dataset.k][2]; if (f) f(); };
+  $('#dlg').showModal();
+}
+
+// 送り状 → 箱を確定
+function normShip(t) { const d = String(t).replace(/\D/g, ''); return d.length >= 10 ? d : null; }
+function closeBox(ship) {
+  const fc = S.fc, cur = S.open[fc] || [];
+  if (!cur.length) { say('箱が空です。先に商品を入れてください。', 'bad'); return; }
+  if (S.boxes.some(b => b.ship === ship)) { say('この送り状はもう使われています。別の送り状を使ってください。', 'bad'); return; }
+  const no = S.boxes.filter(b => b.fc === fc).length + 1;
+  S.boxes.push({ fc, no, ship, lines: cur, at: new Date().toLocaleString('ja-JP') });
+  S.open[fc] = [];
+  save(); render(); say(`箱 ${fc}-${no} を確定しました（送り状 ${ship}）。次の箱へどうぞ。`, 'good');
+}
+async function onShip(file) {
+  say('送り状を読み取り中…');
+  let codes = [];
+  try { codes = await readFile(file, SHIPF, 10); } catch (e) {}
+  const nums = [...new Set(codes.map(normShip).filter(Boolean))];
+  if (!nums.length) { say('送り状のバーコードが読めませんでした。手で番号を入れることもできます。', 'bad'); return; }
+  if (nums.length === 1) return closeBox(nums[0]);
+  $('#dlgTitle').textContent = '送り状の番号を選んでください';
+  $('#dlgBody').innerHTML = '<p class="note">写真に複数の番号が写っていました。</p>';
+  openDlg([['やめる', ''], ...nums.map(n => [n, 'sec', () => closeBox(n)])]);
+}
+function shipByHand() {
+  $('#dlgTitle').textContent = '送り状番号を入力';
+  $('#dlgBody').innerHTML = '<input type="text" id="shipIn" inputmode="numeric" autocomplete="off" placeholder="例 1234-5678-9012">';
+  openDlg([['やめる', ''], ['確定', 'pri', () => { const n = normShip($('#shipIn').value); if (n) closeBox(n); else say('番号は10桁以上の数字で入れてください。', 'bad'); }]]);
+  setTimeout(() => $('#shipIn')?.focus(), 50);
+}
+
+// PO票（バーコード or 番号）から FC を選ぶ
+async function onPo(file) {
+  say('PO番号を読み取り中…');
+  let codes = [];
+  try { codes = await readFile(file, ['Code128', 'Code39', 'QRCode', 'DataMatrix'], 20); } catch (e) {}
+  // ピッキングリストの上のバーコードはエアロジの注文ID（0埋め）。PO の文字でも拾う
+  const hit = DATA.find(p => codes.some(c => c.toUpperCase().includes(p.po) || (p.slip && String(+c.replace(/\D/g, '') || '') === p.slip)));
+  if (hit) openPo(hit);
+  else if (codes.length) say(`読めたバーコード：${codes.slice(0, 3).join('、')}。このPOはアプリに入っていません。`, 'bad');
+  else say('バーコードが読めませんでした。ページの一番上のバーコードに近づいて撮るか、下の一覧からPOを選んでください。', 'bad');
+}
+function openPo(p) { S.fc = p.fc; save(); render(); say(`PO ${p.po} の納品先は ${p.fc} です。`, 'good'); }
+$('#poForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const v = $('#poIn').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (!v) return;
+  const hit = DATA.find(p => p.po === v);
+  if (hit) { $('#poIn').value = ''; openPo(hit); }
+  else say(`PO ${v} は見つかりませんでした。番号を確かめてください。`, 'bad');
+});
+
+// --- イベント ---
+const onFile = (id, fn) => $(id).addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) fn(f); });
+onFile('#multi', f => onProducts(f, false));
+onFile('#single', f => onProducts(f, true));
+onFile('#ship', onShip);
+onFile('#poPhoto', onPo);
+$('#shipManual').addEventListener('click', shipByHand);
+$('#poLive').addEventListener('click', () => liveScan('ピッキングリストの上のバーコード', ['Code39', 'Code128', 'QRCode'], t => {
+  const hit = DATA.find(p => t.toUpperCase().includes(p.po) || (p.slip && String(+t.replace(/\D/g, '') || '') === p.slip));
+  if (hit) { openPo(hit); return false; }
+  say(`読めたバーコード：${t}。このPOはアプリに入っていません。`, 'bad'); return true;
+}, true));
+$('#prodLive').addEventListener('click', () => liveScan(`商品を読む（${S.fc}）`, PRODUCT, t => {
+  if (!/^\d{8,14}$/.test(t)) return true;
+  const slips = new Set(DATA.map(p => p.slip).filter(Boolean));
+  if (slips.has(String(+t))) return true;
+  if (addJan(t, 1)) { save(); render(); const n = (S.open[S.fc] || []).reduce((a, l) => a + l.qty, 0); say(`${nameOf(t)} ＋1（この箱 ${n} 点）`, 'good'); }
+  else say(`${t} はこの納品先の発注にありません（入れません）`, 'bad');
+  return true;
+}, true));
+$('#shipLive').addEventListener('click', () => liveScan('送り状のバーコード', SHIPF, t => {
+  const n = normShip(t); if (!n) return true;
+  closeBox(n); return false;
+}, true));
+$('#fc').addEventListener('change', e => { S.fc = e.target.value; save(); render(); say(''); });
+$('#manualForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const j = $('#manual').value.replace(/\D/g, '');
+  $('#manual').value = '';
+  if (!j) return;
+  if (addJan(j, 1)) { save(); render(); say(`${nameOf(j)} を1個入れました。`, 'good'); }
+  else say(`${j} はこの納品先の発注にありません。`, 'bad');
+});
+$('#curLines').addEventListener('click', e => {
+  const b = e.target.closest('button[data-a]'); if (!b) return;
+  const cur = S.open[S.fc] || [], l = cur[+b.dataset.i]; if (!l) return;
+  if (b.dataset.a === 'plus') l.qty++;
+  if (b.dataset.a === 'minus') l.qty--;
+  if (b.dataset.a === 'del' || l.qty <= 0) { cur.splice(+b.dataset.i, 1); say(`${nameOf(l.jan) || l.jan} を箱から消しました。`); }
+  save(); render();
+});
+$('#cards').addEventListener('click', e => {
+  const b = e.target.closest('button[data-a=reopen]'); if (!b) return;
+  const no = +b.dataset.no, fc = S.fc;
+  const box = S.boxes.find(x => x.fc === fc && x.no === no); if (!box) return;
+  $('#dlgTitle').textContent = `箱 ${fc}-${no} を開け直しますか？`;
+  $('#dlgBody').innerHTML = '<p>中身を作業中の箱に戻し、送り状の紐づけを外します。後ろの箱の番号は詰め直します。</p>';
+  openDlg([['やめる', ''], ['開け直す', 'pri', () => {
+    S.open[fc] = [...(S.open[fc] || []), ...box.lines];
+    S.boxes = S.boxes.filter(x => x !== box);
+    let k = 1; for (const x of S.boxes) if (x.fc === fc) x.no = k++;
+    save(); render(); say(`箱を開け直しました。`);
+  }]]);
+});
+$('#copyCsv').addEventListener('click', async () => {
+  const head = ['納品先FC', '箱番号', '送り状番号', 'PO', 'ASIN', 'JAN', '商品名', '数量', '確定日時'];
+  const asin = j => { for (const p of DATA) for (const i of p.items) if (i.jan === j) return i.asin; return ''; };
+  const q = v => '"' + String(v).replace(/"/g, '""') + '"';
+  const rows = S.boxes.flatMap(b => b.lines.map(l => [b.fc, `${b.fc}-${b.no}`, b.ship, l.po, asin(l.jan), l.jan, nameOf(l.jan) || '', l.qty, b.at]));
+  const csv = [head, ...rows].map(r => r.map(q).join(',')).join('\n');
+  const t = $('#csv'); t.hidden = false; t.value = csv;
+  try { await navigator.clipboard.writeText(csv); say(`${rows.length} 行をコピーしました。`, 'good'); }
+  catch (e) { t.select(); say('下の欄を長押しして全部コピーしてください。'); }
+});
+$('#reset').addEventListener('click', () => {
+  $('#dlgTitle').textContent = 'この端末の記録をすべて消しますか？';
+  $('#dlgBody').innerHTML = '<p>作業中の箱と確定した箱の記録が消えます。元に戻せません。</p>';
+  openDlg([['やめる', ''], ['すべて消す', 'pri', () => { S = { fc: S.fc, open: {}, boxes: [] }; save(); render(); say('記録を消しました。'); }]]);
+});
+
+render();
+}
+</script>
+</body>
+</html>
