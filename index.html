@@ -39,7 +39,7 @@ header h1{font-size:clamp(26px,6vw,40px);flex:1 1 260px}
 </style>
 <header><div class="wrap">
   <div style="flex-basis:100%"><span class="tab">PO 箱詰め（試作）</span> <label class="btn" style="display:inline-flex;align-items:center;min-height:36px;padding:0 12px;border-radius:8px;cursor:pointer;border:1px solid var(--rule);font-size:14px;margin-left:8px">データを読み込む<input id="dataFile" type="file" accept=".json,application/json" hidden></label> <span id="dataName" class="note"></span></div>
-  <h1>箱詰めスキャン</h1>
+  <h1>箱詰めスキャン <small class="note" style="font-size:12px">版 12/14-2</small></h1>
   <div class="start">
     <form class="fcbar" id="poForm">
       <label for="poIn" class="note">ピッキングリストのPO番号</label>
@@ -525,9 +525,23 @@ function submitPo() {
   const hit = findPo(raw);
   $('#poIn').value = '';
   if (hit) openPo(hit);
-  else say(`${raw.trim()} に当たる PO が見つかりませんでした。番号を確かめてください。`, 'bad');
+  else say(`読んだ値「${raw.trim()}」に当たる PO がデータにありません（データ：${DNAME || '不明'}・${DATA.length} PO）。`, 'bad');
   $('#poIn').focus();
 }
+// 入力欄を選んでいなくても、ハンディの読み取り（速い連続入力＋Enter）を PO として受ける
+let wedge = '', wedgeAt = 0;
+document.addEventListener('keydown', e => {
+  const tag = (e.target.tagName || '').toLowerCase();
+  if (tag === 'input' || tag === 'textarea' || tag === 'select' || !$('#live').hidden) return;
+  const now = Date.now();
+  if (now - wedgeAt > 100) wedge = '';
+  wedgeAt = now;
+  if (e.key === 'Enter' || e.key === 'Tab') {
+    if (wedge.length >= 6) { e.preventDefault(); $('#poIn').value = wedge; submitPo(); }
+    wedge = ''; return;
+  }
+  if (e.key.length === 1) wedge += e.key;
+});
 $('#poForm').addEventListener('submit', e => { e.preventDefault(); clearTimeout(poTimer); submitPo(); });
 // ハンディのスキャン：Enter が来ればそこで、来なくても入力が0.3秒止まったら自動で開く
 let poTimer = null;
