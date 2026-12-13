@@ -77,6 +77,15 @@ ul.lines li{display:flex;gap:10px;align-items:center;padding:10px 0;border-top:1
 #status.bad{background:var(--red);color:#fff}#status.good{background:var(--ok);color:#fff}
 </style>
 <main><div class="wrap">
+<section class="pick" aria-labelledby="pickTitle">
+  <h2 id="pickTitle">ピッキングリスト</h2>
+  <div class="prog" id="prog"></div>
+  <div class="bar"><i id="barFill" style="width:0"></i></div>
+  <p class="note">行の「入れる」で数量を入れます。商品を1点カメラで読むと「照合済」になり、そのまま数量の入力に進みます。</p>
+  <table><thead><tr><th>商品</th><th style="text-align:end">必要</th><th style="text-align:end">箱詰め</th><th></th></tr></thead><tbody id="pickBody"></tbody></table>
+  <p class="note">データは「データを読み込む」で入れます。この端末の中だけに保存し、どこにも送りません。</p>
+</section>
+
 <section aria-labelledby="curTitle">
   <div class="box">
     <div class="boxhead">
@@ -85,11 +94,11 @@ ul.lines li{display:flex;gap:10px;align-items:center;padding:10px 0;border-top:1
     </div>
     <div class="acts">
       <label class="pri">写真でまとめて読む<input id="multi" type="file" accept="image/*" capture="environment" hidden></label>
-      <label class="sec">1個だけ読む<input id="single" type="file" accept="image/*" capture="environment" hidden></label>
-      <button type="button" class="pri" id="prodLive" style="grid-column:1/-1;min-height:64px;border-radius:10px">カメラで続けて読む（線に合わせるだけ）</button>
+      <label class="sec">写真で1点照合<input id="single" type="file" accept="image/*" capture="environment" hidden></label>
+      <button type="button" class="pri" id="prodLive" style="grid-column:1/-1;min-height:64px;border-radius:10px">カメラで商品を1点読んで照合</button>
     </div>
     <form class="manual" id="manualForm">
-      <input id="manual" inputmode="numeric" autocomplete="off" placeholder="JANを入力（スキャナー可）" aria-label="JANを入力">
+      <input id="manual" inputmode="numeric" autocomplete="off" placeholder="JANで照合（スキャナー可）" aria-label="JANを入力">
       <button class="sec" type="submit">追加</button>
     </form>
     <div id="status" role="status" aria-live="polite"></div>
@@ -111,14 +120,10 @@ td{border-bottom:1px solid var(--rule);padding:8px 6px;vertical-align:top}
 td.n{text-align:end;font-variant-numeric:tabular-nums;font-weight:600}
 tr.full td{color:var(--mut)}tr.over td.n{color:var(--red)}
 .ok{color:var(--ok)}
+.vf{font-size:12px;font-weight:700;color:var(--ok)}.nv{font-size:12px;font-weight:700;color:var(--red)}
+td .put{min-height:40px;padding:0 12px;white-space:nowrap}
+.qin{display:flex;gap:10px;align-items:center;justify-content:center;margin:12px 0}.qin input{width:6em;text-align:center;font:700 28px Inter,sans-serif;min-height:56px;border-radius:8px;border:1px solid var(--rule);background:var(--bg);color:var(--ink)}.qin button{min-width:56px;min-height:56px;font-size:24px}
 </style>
-<section class="pick" aria-labelledby="pickTitle">
-  <h2 id="pickTitle">ピッキングリスト</h2>
-  <div class="prog" id="prog"></div>
-  <div class="bar"><i id="barFill" style="width:0"></i></div>
-  <table><thead><tr><th>商品</th><th>PO</th><th style="text-align:end">必要</th><th style="text-align:end">箱詰め</th></tr></thead><tbody id="pickBody"></tbody></table>
-  <p class="note">データは「データを読み込む」で入れます。この端末の中だけに保存し、どこにも送りません。</p>
-</section>
 
 <style>
 .done{grid-column:1/-1}
@@ -221,8 +226,9 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>'
 const KEY = 'box-pack-v1';
 
 // --- 状態 ---
-let S = { fc: null, open: {}, boxes: [] }; // open[fc] = [{jan,po,qty}], boxes = [{fc,no,ship,lines,at}]
+let S = { fc: null, open: {}, boxes: [], ver: {} }; // open[fc] = [{jan,po,qty}], boxes = [{fc,no,ship,lines,at}]
 try { const v = JSON.parse(localStorage.getItem(KEY) || 'null'); if (v && v.boxes) S = v; } catch (e) {}
+S.ver ||= {};
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 
 // FC一覧
@@ -266,6 +272,32 @@ function addJan(jan, qty) {
   return true;
 }
 
+// 数量を入れて箱に入れる（PO×JAN 指定）
+function putQty(po, jan) {
+  const fc = S.fc, r = needs(fc).find(x => x.po === po && x.jan === jan); if (!r) return;
+  const left = Math.max(0, r.need - (packed(fc)[po + '|' + jan] || 0));
+  const v = S.ver[fc + '|' + jan];
+  $('#dlgTitle').textContent = r.name;
+  $('#dlgBody').innerHTML = `<p class="note">${esc(jan)} ／ PO ${esc(po)} ／ 必要 ${r.need}・残り ${left}　${v ? '<span class="vf">✓ 照合済</span>' : '<span class="nv">未照合（商品を1点読むと照合できます）</span>'}</p>
+    <div class="qin"><button type="button" data-q="-1" aria-label="1減らす">−</button><input type="number" id="qty" inputmode="numeric" min="0" value="${left}"><button type="button" data-q="1" aria-label="1増やす">＋</button></div>`;
+  $('#dlgBody').onclick = e => { const b = e.target.closest('button[data-q]'); if (!b) return; const i = $('#qty'); i.value = Math.max(0, (+i.value || 0) + (+b.dataset.q)); };
+  openDlg([['やめる', ''], ['箱に入れる', 'pri', () => {
+    const q = Math.floor(+$('#qty').value || 0); if (q <= 0) return;
+    const cur = (S.open[fc] ||= []); const line = cur.find(l => l.po === po && l.jan === jan);
+    if (line) line.qty += q; else cur.push({ po, jan, qty: q });
+    save(); render(); say(`${r.name} を ${q} 個入れました${q > left ? `（必要数より ${q - left} 多い）` : ''}。`, q > left ? 'bad' : 'good');
+  }]]);
+}
+// 商品のバーコードを1点読んだ：照合済にして数量の入力へ
+function verifyJan(jan) {
+  const fc = S.fc, rows = needs(fc).filter(x => x.jan === jan);
+  if (!rows.length) { say(`${jan} はこの納品先の発注にありません（違う商品の可能性）。`, 'bad'); return false; }
+  S.ver[fc + '|' + jan] = true; save(); render();
+  const c = packed(fc);
+  const t = rows.map(x => ({ ...x, left: x.need - (c[x.po + '|' + jan] || 0) })).sort((a, b) => b.left - a.left)[0];
+  putQty(t.po, jan); return true;
+}
+
 // --- 描画 ---
 function render() {
   $('#fc').value = S.fc;
@@ -284,7 +316,7 @@ function render() {
       <span class="q">${l.qty}</span>
       <button type="button" class="sm" data-a="plus" data-i="${i}" aria-label="1個増やす">＋</button>
       <button type="button" class="sm del" data-a="del" data-i="${i}" aria-label="この行を消す">消す</button></li>`).join('')
-    : '<li class="empty">まだ何も入っていません。写真でまとめて読むか、1個ずつ読んでください。</li>';
+    : '<li class="empty">まだ何も入っていません。上のピッキングリストの「入れる」で数量を入れてください。</li>';
 
   const c = packed(fc), rows = needs(fc);
   const need = rows.reduce((s, r) => s + r.need, 0), got = rows.reduce((s, r) => s + Math.min(r.need, c[r.po + '|' + r.jan] || 0), 0);
@@ -294,7 +326,9 @@ function render() {
   $('#pickBody').innerHTML = rows.map(r => {
     const g = c[r.po + '|' + r.jan] || 0;
     const cls = g > r.need ? 'over' : g === r.need ? 'full' : '';
-    return `<tr class="${cls}"><td>${esc(r.name)}<br><span class="note">${esc(r.jan)}</span></td><td>${esc(r.po)}</td><td class="n">${r.need}</td><td class="n">${g === r.need ? '<span class="ok">✓ ' + g + '</span>' : g}</td></tr>`;
+    const v = S.ver[fc + '|' + r.jan] ? '<span class="vf">✓ 照合済</span>' : '<span class="nv">未照合</span>';
+    const left = r.need - g;
+    return `<tr class="${cls}"><td>${esc(r.name)}<br><span class="note">${esc(r.jan)} ／ PO ${esc(r.po)}</span> ${v}</td><td class="n">${r.need}</td><td class="n">${g === r.need ? '<span class="ok">✓ ' + g + '</span>' : g}</td><td>${left > 0 ? `<button type="button" class="sec put" data-put="${esc(r.po)}|${esc(r.jan)}">入れる</button>` : ''}</td></tr>`;
   }).join('');
 
   const mine = S.boxes.filter(b => b.fc === fc);
@@ -416,7 +450,7 @@ async function onProducts(file, single) {
     document.getElementById('dq-' + j).textContent = q[j];
   };
   openDlg([['やめる', ''], [known.length ? '箱に入れる' : '閉じる', 'pri', () => {
-    let n = 0; for (const j of known) if (q[j] > 0) { addJan(j, q[j]); n += q[j]; }
+    let n = 0; for (const j of known) { S.ver[S.fc + '|' + j] = true; if (q[j] > 0) { addJan(j, q[j]); n += q[j]; } }
     save(); render(); say(n ? `${n} 点を箱に入れました。` : '何も入れませんでした。', n ? 'good' : '');
   }]]);
 }
@@ -480,7 +514,14 @@ $('#poForm').addEventListener('submit', e => {
 // --- イベント ---
 const onFile = (id, fn) => $(id).addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) fn(f); });
 onFile('#multi', f => onProducts(f, false));
-onFile('#single', f => onProducts(f, true));
+onFile('#single', async f => {
+  say('読み取り中…'); let c = [];
+  try { c = await readFile(f, PRODUCT, 1); } catch (e) {}
+  const slips = new Set(DATA.map(p => p.slip).filter(Boolean)); c = c.filter(x => !slips.has(String(+x)));
+  if (!c.length) { say('バーコードが読めませんでした。近づいて撮り直してください。', 'bad'); return; }
+  verifyJan(c[0]);
+});
+$('#pickBody').addEventListener('click', e => { const b = e.target.closest('button[data-put]'); if (!b) return; const [po, jan] = b.dataset.put.split('|'); putQty(po, jan); });
 onFile('#ship', onShip);
 onFile('#poPhoto', onPo);
 $('#shipManual').addEventListener('click', shipByHand);
@@ -489,13 +530,12 @@ $('#poLive').addEventListener('click', () => liveScan('ピッキングリスト�
   if (hit) { openPo(hit); return false; }
   say(`読めたバーコード：${t}。このPOはアプリに入っていません。`, 'bad'); return true;
 }, true));
-$('#prodLive').addEventListener('click', () => liveScan(`商品を読む（${S.fc}）`, PRODUCT, t => {
+$('#prodLive').addEventListener('click', () => liveScan(`商品を1点読んで照合（${S.fc}）`, PRODUCT, t => {
   if (!/^\d{8,14}$/.test(t)) return true;
   const slips = new Set(DATA.map(p => p.slip).filter(Boolean));
   if (slips.has(String(+t))) return true;
-  if (addJan(t, 1)) { save(); render(); const n = (S.open[S.fc] || []).reduce((a, l) => a + l.qty, 0); say(`${nameOf(t)} ＋1（この箱 ${n} 点）`, 'good'); }
-  else say(`${t} はこの納品先の発注にありません（入れません）`, 'bad');
-  return true;
+  if (needs(S.fc).some(x => x.jan === t)) { setTimeout(() => verifyJan(t), 50); return false; }
+  say(`${t} はこの納品先の発注にありません（違う商品の可能性）`, 'bad'); return true;
 }, true));
 $('#shipLive').addEventListener('click', () => liveScan('送り状のバーコード', SHIPF, t => {
   const n = normShip(t); if (!n) return true;
@@ -507,8 +547,7 @@ $('#manualForm').addEventListener('submit', e => {
   const j = $('#manual').value.replace(/\D/g, '');
   $('#manual').value = '';
   if (!j) return;
-  if (addJan(j, 1)) { save(); render(); say(`${nameOf(j)} を1個入れました。`, 'good'); }
-  else say(`${j} はこの納品先の発注にありません。`, 'bad');
+  verifyJan(j);  // スキャナーで読んだときも照合済にして数量の入力へ
 });
 $('#curLines').addEventListener('click', e => {
   const b = e.target.closest('button[data-a]'); if (!b) return;
