@@ -7,16 +7,17 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Source+Serif+4:opsz,wght@8..60,600&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#10191e);--ink:light-dark(#121212,#eef2f4);--mut:light-dark(#5b6670,#9fb0ba);--red:#e3120b;--sl:light-dark(#2e6f8e,#7fb6d0);--pan:light-dark(#e3ecf0,#1b2a32);--rule:light-dark(#d4dde2,#2b3c46);--ok:light-dark(#1d7a46,#5fc98d)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{color-scheme:light;--bg:#fff8dc;--card:#fff;--ink:#0f1111;--mut:#565959;--red:#cc0c39;--acc:#ffd814;--accb:#f2c200;--blk:#232f3e;--sl:#007185;--pan:#fff4c4;--rule:#d5d9d9;--ok:#067d62}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:light}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,"Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
 h1,h2{font-family:"Source Serif 4","Noto Sans JP",serif;font-weight:600;line-height:1.1;margin:0}
 button,select,input{font:inherit;font-size:16px}
-button{min-height:44px;border-radius:8px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);padding:0 14px;cursor:pointer}
+button{min-height:44px;border-radius:8px;border:1px solid var(--rule);background:var(--card);color:var(--ink);padding:0 14px;cursor:pointer}
 button:focus-visible,input:focus-visible,select:focus-visible,label.btn:focus-within{outline:3px solid var(--sl);outline-offset:2px}
-.pri{background:var(--red);border-color:var(--red);color:#fff;font-weight:700}
-.sec{background:var(--sl);border-color:var(--sl);color:light-dark(#fff,#10191e);font-weight:600}
+.pri{background:var(--acc);border-color:var(--accb);color:#0f1111;font-weight:700;box-shadow:0 2px 5px rgba(213,217,217,.5)}
+.pri:active{background:#f7ca00}
+.sec{background:var(--blk);border-color:var(--blk);color:#fff;font-weight:600}
 .wrap{max-width:1240px;margin:0 auto;padding:0 16px}
 .note{font-size:13px;color:var(--mut)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -25,12 +26,17 @@ button:focus-visible,input:focus-visible,select:focus-visible,label.btn:focus-wi
 <body>
 
 <style>
-header{border-bottom:1px solid var(--rule)}
+header{background:var(--blk);color:#fff;border-bottom:4px solid var(--acc)}
+header .note{color:#d5dbdb}
+header label.btn{background:#fff;color:#0f1111;border-color:#fff!important}
+header .fcnow b{color:var(--acc)!important}
+header .warn{color:#ffb3c1}
+header details select{background:#fff;color:#0f1111}
 header .wrap{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:end;padding-top:14px;padding-bottom:12px}
-.tab{background:var(--red);color:#fff;font:700 13px Inter,sans-serif;padding:3px 8px;border-radius:3px}
+.tab{background:var(--acc);color:#0f1111;font:700 13px Inter,sans-serif;padding:3px 8px;border-radius:3px}
 header h1{font-size:clamp(26px,6vw,40px);flex:1 1 260px}
 .fcbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.fcbar select,.fcbar input{min-height:44px;border-radius:8px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);padding:0 10px;max-width:100%}
+.fcbar select,.fcbar input{min-height:44px;border-radius:8px;border:1px solid var(--rule);background:var(--card);color:var(--ink);padding:0 10px;max-width:100%}
 .fcbar input{width:10em;text-transform:uppercase}
 .start{flex-basis:100%;display:grid;gap:8px}
 .fcnow{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
@@ -40,7 +46,7 @@ header h1{font-size:clamp(26px,6vw,40px);flex:1 1 260px}
 .readlist td{font:700 clamp(17px,4.8vw,22px) Inter,sans-serif;padding:3px 4px 3px 0;white-space:nowrap}
 .readlist td[rowspan]{width:4.6em;text-align:right}
 .plist{display:grid;gap:8px;margin-top:8px}
-.pitem{padding:12px 14px;border-radius:10px;border:1px solid var(--rule);background:var(--bg);color:var(--ink)}
+.pitem{padding:12px 14px;border-radius:10px;border:1px solid var(--rule);background:var(--card);box-shadow:0 1px 2px rgba(15,17,17,.08);color:var(--ink)}
 .pitem .phead{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
 .pitem .pnm{font-weight:700;font-size:16px;line-height:1.35}
 .pitem .pneed{font:800 22px Inter,sans-serif;white-space:nowrap}
@@ -51,7 +57,7 @@ header h1{font-size:clamp(26px,6vw,40px);flex:1 1 260px}
 .pitem .step{display:flex;align-items:center;gap:6px;flex:1 0 100%}
 .pitem .pact [data-act=all],.pitem .pact button.sec[data-act=num],.pitem .pact [data-act=fix]{flex:1;padding:0 6px}
 .pitem .pact .sq{width:44px;padding:0;font-size:22px}
-.pitem .pact .qnum{min-width:56px;padding:0 8px;font:800 22px Inter,sans-serif;background:var(--bg);color:var(--ink);border:2px solid var(--rule)}
+.pitem .pact .qnum{min-width:56px;padding:0 8px;font:800 22px Inter,sans-serif;background:var(--card);color:var(--ink);border:2px solid var(--rule)}
 .pitem .qnum.ok{border-color:var(--ok);color:var(--ok)}.pitem .qnum.over{border-color:var(--red);color:var(--red)}
 .pitem .of{font-size:14px;color:var(--mut);white-space:nowrap}
 .pitem .pst{margin-right:auto;font-weight:700;font-size:15px;white-space:nowrap}
@@ -69,7 +75,7 @@ button:disabled{opacity:.4}
 </style>
 <header><div class="wrap">
   <div style="flex-basis:100%"><span class="tab">PO 箱詰め（試作）</span> <label class="btn" style="display:inline-flex;align-items:center;min-height:36px;padding:0 12px;border-radius:8px;cursor:pointer;border:1px solid var(--rule);font-size:14px;margin-left:8px">データを読み込む<input id="dataFile" type="file" accept=".json,application/json" hidden></label> <span id="dataName" class="note"></span></div>
-  <p class="note" style="margin:0;width:100%">版 12/14-48</p>
+  <p class="note" style="margin:0;width:100%">版 12/14-49</p>
   <div class="start" hidden>
     <form class="fcbar" id="poForm">
       <input id="poIn" type="hidden"><datalist id="poList"></datalist>
@@ -94,7 +100,7 @@ main .wrap{display:grid;gap:20px;grid-template-columns:minmax(0,1fr);padding-top
 .acts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0}
 .acts label{display:flex;align-items:center;justify-content:center;text-align:center;min-height:64px;border-radius:10px;cursor:pointer;padding:6px 10px;line-height:1.3}
 .manual{display:flex;gap:8px}
-.manual input{flex:1;min-height:44px;border-radius:8px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);padding:0 12px}
+.manual input{flex:1;min-height:44px;border-radius:8px;border:1px solid var(--rule);background:var(--card);color:var(--ink);padding:0 12px}
 ul.lines{list-style:none;padding:0;margin:12px 0 0}
 ul.lines li{display:flex;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--rule)}
 .nm{flex:1}.nm b{display:block;font-weight:600;line-height:1.35}.nm span{font-size:13px;color:var(--mut)}
@@ -103,7 +109,7 @@ ul.lines li{display:flex;gap:10px;align-items:center;padding:10px 0;border-top:1
 .del{color:var(--red)}
 .empty{padding:18px 0 6px;color:var(--mut)}
 .close{width:100%;min-height:56px;margin-top:14px;font-size:18px}
-#status{position:fixed;left:12px;right:12px;bottom:84px;z-index:20;min-height:0;margin:0;padding:12px 14px;border-radius:10px;font-weight:600;background:light-dark(#121212,#eef2f4);color:light-dark(#fff,#10191e);box-shadow:0 4px 18px rgba(0,0,0,.25)}
+#status{position:fixed;left:12px;right:12px;bottom:84px;z-index:20;min-height:0;margin:0;padding:12px 14px;border-radius:10px;font-weight:600;background:var(--blk);color:#fff;box-shadow:0 4px 18px rgba(0,0,0,.25)}
 #status:empty{display:none}
 #status.bad{background:var(--red);color:#fff}#status.good{background:var(--ok);color:#fff}
 </style>
@@ -166,12 +172,12 @@ ul.lines li{display:flex;gap:10px;align-items:center;padding:10px 0;border-top:1
 .flow .fopen::after{content:"▼ 開く"}
 .flow details.fold[open] .fopen::after{content:"▲ たたむ"}
 .flow .blk + .blk{border-top:4px solid var(--ink);margin-top:14px;padding-top:4px}
-.flow .blkno{display:inline-block;margin-top:10px;font-size:13px;font-weight:700;color:#fff;background:var(--ink);border-radius:6px;padding:2px 10px}
+.flow .blkno{display:inline-block;margin-top:10px;font-size:13px;font-weight:700;color:#fff;background:var(--blk);border-radius:6px;padding:2px 10px}
 .flow .bigbtn{width:100%;min-height:60px;border-radius:10px;font-size:17px;margin:4px 0 6px}
 .flow .joined{margin:6px 0;padding:10px 12px;border:2px dashed var(--rule);border-radius:10px;color:var(--mut);font-weight:600}
 .prog{display:flex;gap:16px;flex-wrap:wrap;margin-bottom:8px}
 .prog div{font-size:13px;color:var(--mut)}.prog b{display:block;font:700 28px Inter,sans-serif;color:var(--ink)}
-.bar{height:8px;background:var(--pan);border-radius:4px;overflow:hidden;margin:4px 0 10px}.bar i{display:block;height:100%;background:var(--sl)}
+.bar{height:8px;background:var(--pan);border-radius:4px;overflow:hidden;margin:4px 0 10px}.bar i{display:block;height:100%;background:var(--accb)}
 table{width:100%;border-collapse:collapse}
 th{font-size:13px;color:var(--mut);font-weight:600;text-align:start;white-space:nowrap;border-bottom:1px solid var(--rule);padding:6px 6px}
 td{border-bottom:1px solid var(--rule);padding:8px 6px;vertical-align:top}
@@ -186,14 +192,14 @@ td .put{min-height:40px;padding:0 12px;white-space:nowrap}
 <style>
 .done{grid-column:1/-1}
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:14px}
-.card{border:2px solid var(--ink);border-radius:6px;padding:12px;background:var(--bg)}
+.card{border:2px solid var(--ink);border-radius:6px;padding:12px;background:var(--card)}
 .card .top{display:flex;justify-content:space-between;gap:8px;border-bottom:2px solid var(--ink);padding-bottom:6px;margin-bottom:8px}
 .card .fcn{font:700 30px Inter,sans-serif;line-height:1}
 .card .bn{font:700 20px Inter,sans-serif}
 .card ul{margin:6px 0;padding-left:1.1em;font-size:14px}
 .card .test{font-size:12px;color:var(--red);font-weight:700}
 .card .row{display:flex;gap:8px;margin-top:8px}
-.out{position:fixed;left:0;right:0;bottom:0;z-index:15;display:flex;gap:10px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--rule);box-shadow:0 -4px 14px rgba(0,0,0,.18)}
+.out{position:fixed;left:0;right:0;bottom:0;z-index:15;display:flex;gap:10px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:var(--blk);border-top:3px solid var(--acc);box-shadow:0 -4px 14px rgba(0,0,0,.18)}
 .out button{flex:1;min-height:48px}
 body{padding-bottom:84px}
 textarea{width:100%;min-height:120px;font:13px/1.4 ui-monospace,monospace;border:1px solid var(--rule);border-radius:8px;background:var(--pan);color:var(--ink);padding:8px}
@@ -212,13 +218,13 @@ textarea{width:100%;min-height:120px;font:13px/1.4 ui-monospace,monospace;border
 </div></main>
 
 <style>
-dialog{border:0;border-radius:16px;padding:0;width:min(560px,94vw);background:var(--bg);color:var(--ink)}
+dialog{border:0;border-radius:16px;padding:0;width:min(560px,94vw);background:var(--card);color:var(--ink)}
 dialog::backdrop{background:rgb(0 0 0/.45)}
 .dlg{padding:18px}
 .dlg h2{font-size:24px;margin-bottom:6px}
 .dlg .btns{display:flex;gap:10px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap}
 .unk b{color:var(--red)}
-.dlg input[type=text]{width:100%;min-height:44px;border-radius:8px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);padding:0 12px}
+.dlg input[type=text]{width:100%;min-height:44px;border-radius:8px;border:1px solid var(--rule);background:var(--card);color:var(--ink);padding:0 12px}
 </style>
 <style>
 #live{position:fixed;inset:0;z-index:30;background:#000;color:#fff;display:flex;flex-direction:column}
