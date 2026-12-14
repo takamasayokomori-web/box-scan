@@ -65,12 +65,11 @@ header h1{font-size:clamp(26px,6vw,40px);flex:1 1 260px}
 </style>
 <header><div class="wrap">
   <div style="flex-basis:100%"><span class="tab">PO 箱詰め（試作）</span> <label class="btn" style="display:inline-flex;align-items:center;min-height:36px;padding:0 12px;border-radius:8px;cursor:pointer;border:1px solid var(--rule);font-size:14px;margin-left:8px">データを読み込む<input id="dataFile" type="file" accept=".json,application/json" hidden></label> <span id="dataName" class="note"></span></div>
-  <h1>箱詰めスキャン <small class="note" style="font-size:12px">版 12/14-29</small></h1>
+  <h1>箱詰めスキャン <small class="note" style="font-size:12px">版 12/14-30</small></h1>
   <div class="start">
     <form class="fcbar" id="poForm">
-      <span class="note">ピッキングリスト左上のバーコード</span>
       <input id="poIn" type="hidden"><datalist id="poList"></datalist>
-      <button class="pri" type="button" id="poLive" style="min-height:52px;font-size:17px;padding:0 20px">バーコードを読む</button>
+      <button class="pri" type="button" id="poLive" style="min-height:56px;font-size:17px;padding:0 20px">ピッキングリスト左上のバーコードを読む</button>
     </form>
     <div id="fcPos"></div>
     <div class="fcnow" id="fcRow"><span class="note">納品先</span><b id="fcBig"></b></div>
