@@ -57,12 +57,15 @@ header h1{font-size:clamp(26px,6vw,40px);flex:1 1 260px}
 .pitem .pst{margin-right:auto;font-weight:700;font-size:15px;white-space:nowrap}
 .pitem .pst.done{color:var(--ok)}.pitem .pst.over{color:var(--red)}
 .pitem.fin{opacity:.55}
+.pitem.lock{opacity:.6;border-style:dashed}.pitem.lock .pst{font-size:14px;font-weight:600;color:var(--mut);white-space:normal}
+.pitem.open{border:2px solid var(--ok)}
+.pitem.hit{box-shadow:0 0 0 4px var(--ok)}
 .readlist .grp td,.readlist .grp th{border-top:1px solid var(--rule);padding-top:8px}
 .warn{font-size:14px;font-weight:600;color:var(--red)}
 </style>
 <header><div class="wrap">
   <div style="flex-basis:100%"><span class="tab">PO 箱詰め（試作）</span> <label class="btn" style="display:inline-flex;align-items:center;min-height:36px;padding:0 12px;border-radius:8px;cursor:pointer;border:1px solid var(--rule);font-size:14px;margin-left:8px">データを読み込む<input id="dataFile" type="file" accept=".json,application/json" hidden></label> <span id="dataName" class="note"></span></div>
-  <h1>箱詰めスキャン <small class="note" style="font-size:12px">版 12/14-28</small></h1>
+  <h1>箱詰めスキャン <small class="note" style="font-size:12px">版 12/14-29</small></h1>
   <div class="start">
     <form class="fcbar" id="poForm">
       <span class="note">ピッキングリスト左上のバーコード</span>
@@ -104,7 +107,7 @@ ul.lines li{display:flex;gap:10px;align-items:center;padding:10px 0;border-top:1
 <main><div class="wrap">
 <section class="pick" aria-labelledby="pickTitle">
   <h2 id="pickTitle">商品</h2>
-  <button type="button" class="sec" id="prodLive" style="width:100%;min-height:52px;border-radius:10px;font-size:16px;margin:4px 0 6px">商品のバーコードを読む</button>
+  <button type="button" class="pri" id="prodLive" style="width:100%;min-height:64px;border-radius:10px;font-size:18px;margin:4px 0 6px">商品のバーコードを読む</button>
   <div class="prog" id="prog" hidden></div>
   <div class="bar" hidden><i id="barFill" style="width:0"></i></div>
   
@@ -324,9 +327,10 @@ function verifyJan(jan) {
   const fc = S.fc, rows = needs(fc).filter(x => x.jan === jan);
   if (!rows.length) { say(`${jan} はこの納品先の発注にありません（違う商品の可能性）。`, 'bad'); return false; }
   S.ver[fc + '|' + jan] = true; save(); render();
-  const c = packed(fc);
-  const t = rows.map(x => ({ ...x, left: x.need - (c[x.po + '|' + jan] || 0) })).sort((a, b) => b.left - a.left)[0];
-  putQty(t.po, jan); return true;
+  // 読んだ商品の欄を開いて目立たせる → そこで 全部／数を入力／＋− → 確定
+  const el = document.querySelector(`.pitem[data-jan="${CSS.escape(jan)}"]`);
+  if (el) { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); el.classList.add('hit'); setTimeout(() => el.classList.remove('hit'), 1500); }
+  say(`${rows[0].name}：数を選んで「確定」を押してください。`, 'good'); return true;
 }
 
 // --- 描画 ---
@@ -373,7 +377,13 @@ function render() {
     const k = r.po + '|' + r.jan, g = c[k] || 0, inBox = (cur.find(l => l.po === r.po && l.jan === r.jan) || {}).qty || 0;
     const fixed = S.done[fc + '|' + k];
     const st = fixed ? `<span class="pst done">✓ 確定（${g}個）</span>` : '';
-    return `<div class="pitem ${fixed ? 'fin' : ''}">
+    // 12/14 横森さん：商品のバーコードを読むまでは数を入れられない（取り違え防止）
+    const ok = S.ver[fc + '|' + r.jan];
+    if (!fixed && !ok) return `<div class="pitem lock" data-jan="${esc(r.jan)}">
+      <div class="phead"><span class="pnm">${esc(r.name)}</span><span class="pneed">${r.need}個</span></div>
+      <span class="pjan">${esc(r.jan)}</span>
+      <div class="pact"><span class="pst">${g ? g + ' / ' + r.need + '個　' : ''}商品のバーコードを読んでください</span></div></div>`;
+    return `<div class="pitem ${fixed ? 'fin' : 'open'}" data-jan="${esc(r.jan)}">
       <div class="phead"><span class="pnm">${esc(r.name)}</span><span class="pneed">${r.need}個</span></div>
       <span class="pjan">${esc(r.jan)}</span>
       <div class="pact">${st}
@@ -688,6 +698,7 @@ $('#pickBody').addEventListener('click', e => {
     if (l) l.qty = n; else L.push({ po, jan, qty: n });
   };
   const inBox = line ? line.qty : 0;
+  if (!S.ver[fc + '|' + jan] && b.dataset.act !== 'unfix') { say('先に商品のバーコードを読んでください。', 'bad'); return; }
   if (b.dataset.act === 'plus') {
     if (total() >= r.need) { say(`${r.name} はもう ${r.need}個 入っています。多く入れるときは数字を押して入力してください。`, 'bad'); return; }
     setBox(inBox + 1);
