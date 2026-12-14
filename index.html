@@ -49,7 +49,7 @@ header h1{font-size:clamp(26px,6vw,40px);flex:1 1 260px}
 .pitem .pact button{min-height:44px;padding:0 16px;border-radius:8px;font-size:15px}
 .pitem .pact button:disabled{opacity:.35}
 .pitem .step{display:flex;align-items:center;gap:6px;flex:1 0 100%}
-.pitem .pact [data-act=all],.pitem .pact [data-act=fix]{flex:1}
+.pitem .pact [data-act=all],.pitem .pact button.sec[data-act=num],.pitem .pact [data-act=fix]{flex:1;padding:0 6px}
 .pitem .pact .sq{width:44px;padding:0;font-size:22px}
 .pitem .pact .qnum{min-width:56px;padding:0 8px;font:800 22px Inter,sans-serif;background:var(--bg);color:var(--ink);border:2px solid var(--rule)}
 .pitem .qnum.ok{border-color:var(--ok);color:var(--ok)}.pitem .qnum.over{border-color:var(--red);color:var(--red)}
@@ -62,7 +62,7 @@ header h1{font-size:clamp(26px,6vw,40px);flex:1 1 260px}
 </style>
 <header><div class="wrap">
   <div style="flex-basis:100%"><span class="tab">PO 箱詰め（試作）</span> <label class="btn" style="display:inline-flex;align-items:center;min-height:36px;padding:0 12px;border-radius:8px;cursor:pointer;border:1px solid var(--rule);font-size:14px;margin-left:8px">データを読み込む<input id="dataFile" type="file" accept=".json,application/json" hidden></label> <span id="dataName" class="note"></span></div>
-  <h1>箱詰めスキャン <small class="note" style="font-size:12px">版 12/14-23</small></h1>
+  <h1>箱詰めスキャン <small class="note" style="font-size:12px">版 12/14-24</small></h1>
   <div class="start">
     <form class="fcbar" id="poForm">
       <span class="note">ピッキングリスト左上のバーコード</span>
@@ -383,6 +383,7 @@ function render() {
           <span class="of">/ ${r.need}個</span>
         </span>
         <button type="button" class="sec" data-act="all" data-k="${esc(k)}" ${g >= r.need ? 'disabled' : ''}>全部</button>
+        <button type="button" class="sec" data-act="num" data-k="${esc(k)}">数を入力</button>
         <button type="button" class="pri" data-act="fix" data-k="${esc(k)}" ${g === r.need ? '' : 'disabled'}>確定</button>`}
       </div></div>`;
   }).join('');
