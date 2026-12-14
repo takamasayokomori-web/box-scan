@@ -69,8 +69,8 @@ button:disabled{opacity:.4}
 </style>
 <header><div class="wrap">
   <div style="flex-basis:100%"><span class="tab">PO 箱詰め（試作）</span> <label class="btn" style="display:inline-flex;align-items:center;min-height:36px;padding:0 12px;border-radius:8px;cursor:pointer;border:1px solid var(--rule);font-size:14px;margin-left:8px">データを読み込む<input id="dataFile" type="file" accept=".json,application/json" hidden></label> <span id="dataName" class="note"></span></div>
-  <h1 style="font-size:24px;margin:0 0 6px;flex:none;width:100%">注文ID <small class="note" style="font-size:12px;font-family:Inter,sans-serif">版 12/14-44</small></h1>
-  <div class="start">
+  <p class="note" style="margin:0;width:100%">版 12/14-45</p>
+  <div class="start" hidden>
     <form class="fcbar" id="poForm">
       <input id="poIn" type="hidden"><datalist id="poList"></datalist>
       <button class="pri" type="button" id="poLive" style="min-height:56px;font-size:17px;padding:0 20px">ピッキングリスト左上のバーコードを読む</button>
@@ -108,7 +108,8 @@ ul.lines li{display:flex;gap:10px;align-items:center;padding:10px 0;border-top:1
 #status.bad{background:var(--red);color:#fff}#status.good{background:var(--ok);color:#fff}
 </style>
 <main><div class="wrap">
-<section class="pick" aria-labelledby="pickTitle">
+<section class="flow" id="flow" aria-label="注文ID・商品・梱包"></section>
+<section class="pick" aria-labelledby="pickTitle" hidden>
   <h2 id="pickTitle">商品</h2>
   <button type="button" class="pri" id="prodLive" style="width:100%;min-height:64px;border-radius:10px;font-size:18px;margin:4px 0 6px">商品のバーコードを読む</button>
   <p class="warn" style="margin:4px 0 8px">⚠ 箱に入れる前に、商品のバーコード（JAN）がリストと合っているか確認してください。</p>
@@ -118,7 +119,7 @@ ul.lines li{display:flex;gap:10px;align-items:center;padding:10px 0;border-top:1
   <div id="pickBody" class="plist"></div>
 </section>
 
-<section aria-labelledby="packTitle">
+<section aria-labelledby="packTitle" hidden>
   <div class="box">
     <div class="boxhead">
       <h2 id="packTitle" class="shipno">梱包</h2>
@@ -155,6 +156,12 @@ ul.lines li{display:flex;gap:10px;align-items:center;padding:10px 0;border-top:1
 
 <style>
 .pick h2,.done h2{font-size:24px;margin:0 0 6px}
+.flow h2{font-size:24px;margin:18px 0 6px}
+.flow .blk{padding-bottom:6px}
+.flow .blk + .blk{border-top:4px solid var(--ink);margin-top:14px;padding-top:4px}
+.flow .blkno{display:inline-block;margin-top:10px;font-size:13px;font-weight:700;color:#fff;background:var(--ink);border-radius:6px;padding:2px 10px}
+.flow .bigbtn{width:100%;min-height:60px;border-radius:10px;font-size:17px;margin:4px 0 6px}
+.flow .joined{margin:6px 0;padding:10px 12px;border:2px dashed var(--rule);border-radius:10px;color:var(--mut);font-weight:600}
 .prog{display:flex;gap:16px;flex-wrap:wrap;margin-bottom:8px}
 .prog div{font-size:13px;color:var(--mut)}.prog b{display:block;font:700 28px Inter,sans-serif;color:var(--ink)}
 .bar{height:8px;background:var(--pan);border-radius:4px;overflow:hidden;margin:4px 0 10px}.bar i{display:block;height:100%;background:var(--sl)}
@@ -407,7 +414,7 @@ function render() {
   $('#barFill').style.width = (need ? got / need * 100 : 0) + '%';
   // 12/14 横森さん：商品1種類ずつに「入れる／戻す／確定」
   S.done ||= {};
-  $('#pickBody').innerHTML = !rows.length ? '<p class="note">ピッキングリスト左上のバーコードを読むと、ここに商品が出ます。</p>' : rows.map(r => {
+  const itemHtml = r => {
     const k = r.po + '|' + r.jan, g = c[k] || 0, inBox = (cur.find(l => l.po === r.po && l.jan === r.jan) || {}).qty || 0;
     const fixed = S.done[fc + '|' + k];
     const st = fixed ? `<span class="pst done">✓ 確定（${g}個）</span>` : '';
@@ -428,7 +435,38 @@ function render() {
         <button type="button" class="sec" data-act="num" data-k="${esc(k)}">数を入力</button>
         <button type="button" class="pri" data-act="fix" data-k="${esc(k)}" ${inBox > 0 ? '' : 'disabled'}>確定</button>`}
       </div></div>`;
-  }).join('');
+  };
+  // 12/14 横森さん：同梱追加を押すと、下にまた「注文ID・商品・梱包」が並ぶ
+  const dis = b => b ? 'disabled' : '';
+  const cls = el => $(el).className;
+  const readTbl = x => `<table class="readlist"><tr><th>読んだバーコード</th><td>${esc(slipOf(x))}</td>
+      <td rowspan="2"><button type="button" class="sm" data-delpo="${esc(x)}" aria-label="${esc(x)} を取り消す" style="color:#b00020">×取消</button></td></tr>
+      <tr><th>注文番号</th><td>${esc(x)}</td></tr><tr class="grp"><th>納品先</th><td colspan="2">${esc(fc)}</td></tr></table>`;
+  const scanPo = (pri) => `<button type="button" class="${pri ? 'pri' : 'sec'} bigbtn" data-do="po">ピッキングリスト左上のバーコードを読む</button>`;
+  const packBox = () => `<h2>梱包 <span class="note" style="font:400 14px Inter,sans-serif">${n ? n + ' 点' : 'まだ何も入っていません'}</span></h2>
+      <div class="packbar"><button type="button" class="${cls('#addPo2')}" data-do="add" ${dis($('#addPo2').disabled)}>＋ 同梱追加</button>
+      <button type="button" class="${cls('#packOk')}" data-do="pack" ${dis($('#packOk').disabled)}>${esc($('#packOk').textContent)}</button></div>
+      <p class="note" style="margin:8px 0 0">${esc($('#packState').textContent)}</p>`;
+  const prodTop = () => `<button type="button" class="${cls('#prodLive')} bigbtn" data-do="prod" ${dis($('#prodLive').disabled)}>商品のバーコードを読む</button>
+      <p class="warn" style="margin:4px 0 8px">⚠ 箱に入れる前に、商品のバーコード（JAN）がリストと合っているか確認してください。</p>`;
+  let html = '';
+  if (!sel.length) {
+    html = `<div class="blk"><h2>注文ID</h2>${scanPo(true)}<p class="note">まだバーコードを読んでいません</p>
+      <h2>商品</h2>${prodTop()}<p class="note">注文IDを読むと、ここに商品が出ます。</p>${packBox()}</div>`;
+  } else {
+    html = sel.map((x, i) => {
+      const last = i === sel.length - 1;
+      return `<div class="blk">${sel.length > 1 || addMode ? `<span class="blkno">同梱 ${i + 1} 件目</span>` : ''}
+        <h2>注文ID</h2>${readTbl(x)}
+        <h2>商品</h2>${last && !addMode ? prodTop() : ''}<div class="plist">${rows.filter(r => r.po === x).map(itemHtml).join('')}</div>
+        ${last && !addMode ? packBox() : `<h2>梱包</h2><div class="joined">↓ 下の注文IDと同じ箱に入れます（同梱）</div>`}</div>`;
+    }).join('');
+    if (addMode) html += `<div class="blk" id="pendBlk"><span class="blkno">同梱 ${sel.length + 1} 件目</span>
+        <h2>注文ID</h2>${scanPo(true)}<button type="button" class="sec" data-do="cancelAdd" style="width:100%;min-height:44px;border-radius:10px">同梱追加をやめる</button>
+        <h2>商品</h2><p class="note">注文IDを読むと、ここに商品が出ます。</p><h2>梱包</h2><p class="note">商品を入れたあとに出ます。</p></div>`;
+  }
+  $('#flow').innerHTML = html;
+  document.querySelectorAll('#flow [data-delpo]').forEach(b => b.onclick = () => delPo(b.dataset.delpo));
 
   const mine = S.boxes.filter(b => b.fc === fc);
   $('#cards').innerHTML = mine.length ? mine.map(b => `<article class="card">
@@ -660,10 +698,12 @@ function delPo(po) {
 function openPo(p, raw) {
   if (raw) { S.read ||= {}; const d = String(raw).replace(/\D/g, ''); S.read[p.po] = d ? String(+d) : String(raw).trim(); }
   if (addMode && S.pos.length) {
+    if (p.fc !== S.fc) { say(`このリスト（注文番号 ${p.po}）は納品先が ${p.fc} で、今の箱（${S.fc}）と違うので同梱できません。同じ納品先のリストを読んでください。`, 'bad'); return; }
     addMode = false;
-    if (p.fc !== S.fc) { say(`このリスト（注文番号 ${p.po}）は納品先が ${p.fc} で、今の箱（${S.fc}）と違うので追加できません。別の箱にしてください。`, 'bad'); return; }
     if (!S.pos.includes(p.po)) S.pos.push(p.po);
-    save(); render(); say(`注文番号 ${p.po} のリストを追加しました（${S.pos.length}件）。`, 'good'); return;
+    save(); render(); say(`注文番号 ${p.po} を同梱しました（${S.pos.length}件）。商品を入れてください。`, 'good');
+    const bl = document.querySelectorAll('#flow .blk'); if (bl.length) bl[bl.length - 1].scrollIntoView({ block: 'start', behavior: 'smooth' });
+    return;
   }
   S.fc = p.fc; S.pos = [p.po]; S.all = false; save(); render(); say(`このリストの納品先は ${p.fc} です。商品のバーコードを読んでください。`, 'good');
 }
@@ -718,7 +758,18 @@ onFile('#single', async f => {
   if (!c.length) { say('バーコードが読めませんでした。近づいて撮り直してください。', 'bad'); return; }
   verifyJan(c[0]);
 });
-$('#pickBody').addEventListener('click', e => {
+$('#flow').addEventListener('click', e => {
+  const d = e.target.closest('button[data-do]');
+  if (d) {
+    if (d.disabled) return;
+    const k = d.dataset.do;
+    if (k === 'po') $('#poLive').click();
+    else if (k === 'prod') $('#prodLive').click();
+    else if (k === 'add') $('#addPo2').click();
+    else if (k === 'pack') $('#packOk').click();
+    else if (k === 'cancelAdd') { addMode = false; render(); say('同梱追加をやめました。'); }
+    return;
+  }
   const b = e.target.closest('button[data-act]'); if (!b || b.disabled) return;
   const k = b.dataset.k, [po, jan] = k.split('|'), fc = S.fc, r = needs(fc).find(x => x.po === po && x.jan === jan); if (!r) return;
   const cur = (S.open[fc] ||= []), line = cur.find(l => l.po === po && l.jan === jan);
@@ -778,7 +829,12 @@ $('#packOk').addEventListener('click', () => {
     <ul style="margin:6px 0 0;padding-left:18px">${cur.map(l => `<li>${esc(nameOf(l.jan) || l.jan)} × ${l.qty}</li>`).join('')}</ul>`;
   openDlg([['やめる', ''], ['梱包完了', 'pri', () => { S.pack[fc] = packSig(fc); save(); render(); say('梱包完了。送り状のバーコードを読んでください。', 'good'); }]]);
 });
-$('#addPo2').addEventListener('click', () => { addMode = true; $('#poIn').value = ''; say('この箱に入れる別のピッキングリストの左上のバーコードを読んでください（同じ納品先のものだけ）。', 'good'); $('#poLive').click(); });
+$('#addPo2').addEventListener('click', () => {
+  addMode = true; $('#poIn').value = ''; render();
+  const pb = $('#pendBlk'); if (pb) pb.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  say('同梱する別のピッキングリストの左上のバーコードを読んでください（同じ納品先のものだけ）。', 'good');
+  $('#poLive').click();
+});
 $('#shipLive').addEventListener('click', () => liveScan('送り状のバーコード', SHIPF, t => {
   const n = normShip(t); if (!n) { say('これは送り状ではありません（ピッキングリストのバーコードなど）。送り状のバーコードに合わせてください。', 'bad'); return true; }
   closeBox(n); return false;
