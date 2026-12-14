@@ -576,7 +576,7 @@ function openPo(p) {
     if (!S.pos.includes(p.po)) S.pos.push(p.po);
     save(); render(); say(`PO ${p.po} を追加しました（${S.pos.length}件を表示中）。`, 'good'); return;
   }
-  S.fc = p.fc; S.pos = [p.po]; S.all = false; save(); render(); say(`PO ${p.po} の納品先は ${p.fc} です。`, 'good');
+  S.fc = p.fc; S.pos = [p.po]; S.all = false; save(); render(); say(`このリストの納品先は ${p.fc} です。商品のバーコードを読んでください。`, 'good');
 }
 // PO 番号・エアロジの注文ID（ピッキングリスト上のバーコード）のどちらでも探す
 function findPo(raw) {
