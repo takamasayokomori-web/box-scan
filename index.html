@@ -48,6 +48,11 @@ header h1{font-size:clamp(26px,6vw,40px);flex:1 1 260px}
 .pitem .pact{display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap}
 .pitem .pact button{min-height:44px;padding:0 16px;border-radius:8px;font-size:15px}
 .pitem .pact button:disabled{opacity:.35}
+.pitem .step{display:flex;align-items:center;gap:6px;margin-right:auto}
+.pitem .pact .sq{width:44px;padding:0;font-size:22px}
+.pitem .pact .qnum{min-width:56px;padding:0 8px;font:800 22px Inter,sans-serif;background:var(--bg);color:var(--ink);border:2px solid var(--rule)}
+.pitem .qnum.ok{border-color:var(--ok);color:var(--ok)}.pitem .qnum.over{border-color:var(--red);color:var(--red)}
+.pitem .of{font-size:14px;color:var(--mut);white-space:nowrap}
 .pitem .pst{margin-right:auto;font-weight:700;font-size:15px;white-space:nowrap}
 .pitem .pst.done{color:var(--ok)}.pitem .pst.over{color:var(--red)}
 .pitem.fin{opacity:.55}
@@ -56,7 +61,7 @@ header h1{font-size:clamp(26px,6vw,40px);flex:1 1 260px}
 </style>
 <header><div class="wrap">
   <div style="flex-basis:100%"><span class="tab">PO 箱詰め（試作）</span> <label class="btn" style="display:inline-flex;align-items:center;min-height:36px;padding:0 12px;border-radius:8px;cursor:pointer;border:1px solid var(--rule);font-size:14px;margin-left:8px">データを読み込む<input id="dataFile" type="file" accept=".json,application/json" hidden></label> <span id="dataName" class="note"></span></div>
-  <h1>箱詰めスキャン <small class="note" style="font-size:12px">版 12/14-21</small></h1>
+  <h1>箱詰めスキャン <small class="note" style="font-size:12px">版 12/14-22</small></h1>
   <div class="start">
     <form class="fcbar" id="poForm">
       <span class="note">ピッキングリスト左上のバーコード</span>
@@ -364,15 +369,20 @@ function render() {
   $('#pickBody').innerHTML = !rows.length ? '<p class="note">ピッキングリスト左上のバーコードを読むと、ここに商品が出ます。</p>' : rows.map(r => {
     const k = r.po + '|' + r.jan, g = c[k] || 0, inBox = (cur.find(l => l.po === r.po && l.jan === r.jan) || {}).qty || 0;
     const fixed = S.done[fc + '|' + k];
-    const st = fixed ? '<span class="pst done">✓ 確定</span>' : g > r.need ? `<span class="pst over">${g}個（多い）</span>` : `<span class="pst">${g} / ${r.need}個</span>`;
+    const st = fixed ? `<span class="pst done">✓ 確定（${g}個）</span>` : '';
     return `<div class="pitem ${fixed ? 'fin' : ''}">
       <div class="phead"><span class="pnm">${esc(r.name)}</span><span class="pneed">${r.need}個</span></div>
       <span class="pjan">${esc(r.jan)}</span>
       <div class="pact">${st}
         ${fixed ? `<button type="button" class="sm" data-act="unfix" data-k="${esc(k)}">確定を取消</button>` : `
-        <button type="button" class="pri" data-act="put" data-k="${esc(k)}" ${g >= r.need ? 'disabled' : ''}>入れる</button>
-        <button type="button" class="sec" data-act="back" data-k="${esc(k)}" ${inBox ? '' : 'disabled'}>戻す</button>
-        <button type="button" class="sec" data-act="fix" data-k="${esc(k)}" ${g >= r.need ? '' : 'disabled'}>確定</button>`}
+        <span class="step">
+          <button type="button" class="sec sq" data-act="minus" data-k="${esc(k)}" aria-label="1個減らす" ${inBox ? '' : 'disabled'}>−</button>
+          <button type="button" class="qnum ${g > r.need ? 'over' : g === r.need ? 'ok' : ''}" data-act="num" data-k="${esc(k)}" aria-label="数を入力">${g}</button>
+          <button type="button" class="sec sq" data-act="plus" data-k="${esc(k)}" aria-label="1個増やす">＋</button>
+          <span class="of">/ ${r.need}個</span>
+        </span>
+        <button type="button" class="sec" data-act="all" data-k="${esc(k)}" ${g >= r.need ? 'disabled' : ''}>全部</button>
+        <button type="button" class="pri" data-act="fix" data-k="${esc(k)}" ${g === r.need ? '' : 'disabled'}>確定</button>`}
       </div></div>`;
   }).join('');
 
@@ -668,14 +678,33 @@ $('#pickBody').addEventListener('click', e => {
   const k = b.dataset.k, [po, jan] = k.split('|'), fc = S.fc, r = needs(fc).find(x => x.po === po && x.jan === jan); if (!r) return;
   const cur = (S.open[fc] ||= []), line = cur.find(l => l.po === po && l.jan === jan);
   S.done ||= {};
-  if (b.dataset.act === 'put') {           // 残りを全部この箱に入れる
-    const left = r.need - (packed(fc)[k] || 0); if (left <= 0) return;
-    if (line) line.qty += left; else cur.push({ po, jan, qty: left });
-    say(`${r.name} を ${left} 個入れました。`, 'good');
-  } else if (b.dataset.act === 'back') {   // この箱から出す
-    if (!line) return; S.open[fc] = cur.filter(l => l !== line); delete S.done[fc + '|' + k];
-    say(`${r.name} を箱から戻しました。`);
-  } else if (b.dataset.act === 'fix') { S.done[fc + '|' + k] = true; say(`${r.name} を確定しました。`, 'good'); }
+  const total = () => packed(fc)[k] || 0;
+  // この箱の数を n にする（0 なら箱から外す）
+  const setBox = n => {
+    const L = (S.open[fc] ||= []), l = L.find(x => x.po === po && x.jan === jan);
+    if (n <= 0) { S.open[fc] = L.filter(x => x !== l); return; }
+    if (l) l.qty = n; else L.push({ po, jan, qty: n });
+  };
+  const inBox = line ? line.qty : 0;
+  if (b.dataset.act === 'plus') {
+    if (total() >= r.need) { say(`${r.name} はもう ${r.need}個 入っています。多く入れるときは数字を押して入力してください。`, 'bad'); return; }
+    setBox(inBox + 1);
+  } else if (b.dataset.act === 'minus') { setBox(inBox - 1); delete S.done[fc + '|' + k]; }
+  else if (b.dataset.act === 'all') { setBox(inBox + Math.max(0, r.need - total())); say(`${r.name} を ${r.need}個 にしました。`, 'good'); }
+  else if (b.dataset.act === 'num') {
+    const other = total() - inBox;
+    $('#dlgTitle').textContent = r.name;
+    $('#dlgBody').innerHTML = `<p class="note">必要な数 ${r.need}個</p><label style="font-size:15px">入れた数<input type="number" id="qtyIn" inputmode="numeric" min="0" value="${total()}" style="width:100%;font-size:28px;padding:10px;margin-top:6px"></label>`;
+    openDlg([['やめる', ''], ['決定', 'pri', () => {
+      const v = Math.max(0, Math.floor(+$('#qtyIn').value || 0));
+      if (v < other) { say(`ほかの箱に ${other}個 入っているので、${other}個 より少なくはできません。`, 'bad'); return; }
+      setBox(v - other); delete S.done[fc + '|' + k];
+      save(); render(); say(`${r.name} を ${v}個 にしました。` + (v > r.need ? `（必要な数 ${r.need}個 より多い）` : ''), v > r.need ? 'bad' : 'good');
+    }]]);
+    setTimeout(() => { const i = $('#qtyIn'); if (i) { i.focus(); i.select(); } }, 50);
+    return;
+  }
+  else if (b.dataset.act === 'fix') { S.done[fc + '|' + k] = true; say(`${r.name} を確定しました。`, 'good'); }
   else if (b.dataset.act === 'unfix') { delete S.done[fc + '|' + k]; say(`${r.name} の確定を取り消しました。`); }
   save(); render();
 });
