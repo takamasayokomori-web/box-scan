@@ -59,7 +59,7 @@ header h1{font-size:clamp(26px,6vw,40px);flex:1 1 260px}
 .pitem.fin{opacity:.55}
 .packbar{display:grid;grid-template-columns:1fr 1.4fr;gap:10px;margin-top:14px}
 .packbar button{min-height:60px;border-radius:10px;font-size:18px;font-weight:700}
-button.okb{border:2px solid var(--ok);color:var(--ok);font-weight:700}
+button.okb{border:2px solid var(--ok);background:var(--ok);color:#fff;font-weight:700}
 button:disabled{opacity:.4}
 .pitem.lock{opacity:.6;border-style:dashed}.pitem.lock .pst{font-size:14px;font-weight:600;color:var(--mut);white-space:normal}
 .pitem.open{border:2px solid var(--ok)}
@@ -69,7 +69,7 @@ button:disabled{opacity:.4}
 </style>
 <header><div class="wrap">
   <div style="flex-basis:100%"><span class="tab">PO 箱詰め（試作）</span> <label class="btn" style="display:inline-flex;align-items:center;min-height:36px;padding:0 12px;border-radius:8px;cursor:pointer;border:1px solid var(--rule);font-size:14px;margin-left:8px">データを読み込む<input id="dataFile" type="file" accept=".json,application/json" hidden></label> <span id="dataName" class="note"></span></div>
-  <h1 style="font-size:24px;margin:0 0 6px;flex:none;width:100%">注文ID <small class="note" style="font-size:12px;font-family:Inter,sans-serif">版 12/14-37</small></h1>
+  <h1 style="font-size:24px;margin:0 0 6px;flex:none;width:100%">注文ID <small class="note" style="font-size:12px;font-family:Inter,sans-serif">版 12/14-38</small></h1>
   <div class="start">
     <form class="fcbar" id="poForm">
       <input id="poIn" type="hidden"><datalist id="poList"></datalist>
