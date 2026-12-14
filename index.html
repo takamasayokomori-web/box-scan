@@ -39,7 +39,7 @@ header h1{font-size:clamp(26px,6vw,40px);flex:1 1 260px}
 </style>
 <header><div class="wrap">
   <div style="flex-basis:100%"><span class="tab">PO 箱詰め（試作）</span> <label class="btn" style="display:inline-flex;align-items:center;min-height:36px;padding:0 12px;border-radius:8px;cursor:pointer;border:1px solid var(--rule);font-size:14px;margin-left:8px">データを読み込む<input id="dataFile" type="file" accept=".json,application/json" hidden></label> <span id="dataName" class="note"></span></div>
-  <h1>箱詰めスキャン <small class="note" style="font-size:12px">版 12/14-9</small></h1>
+  <h1>箱詰めスキャン <small class="note" style="font-size:12px">版 12/14-10</small></h1>
   <div class="start">
     <form class="fcbar" id="poForm">
       <label for="poIn" class="note">ピッキングリストのPO番号</label>
@@ -507,10 +507,17 @@ function afterClose(fc, no, ship) {
   const c = packed(fc), rows = needs(fc), left = rows.reduce((t, r) => t + Math.max(0, r.need - (c[r.po + '|' + r.jan] || 0)), 0);
   say(`箱 ${fc}-${no} を確定しました（送り状 ${ship}）。`, 'good');
   $('#dlgTitle').textContent = `✓ 箱 ${fc}-${no} を確定しました`;
-  $('#dlgBody').innerHTML = left > 0
+  // 12/14 横森さん：梱包が終わったら、送り状の貼り方と箱への書き方を出す
+  const howTo = `<div style="border:2px solid #e3120b;border-radius:10px;padding:10px 12px;margin:4px 0 12px">
+      <p style="margin:0 0 6px;font-weight:700">この箱にすること</p>
+      <p style="margin:0 0 4px">① 送り状を<b>段ボールの上面</b>に貼ってください。</p>
+      <p style="margin:0 0 4px">② 外箱の<b>側面2か所</b>に、次のように書いてください。</p>
+      <p style="margin:6px 0 0;text-align:center;font-size:40px;font-weight:800;letter-spacing:2px">${esc(fc)}-${no}</p>
+    </div>`;
+  $('#dlgBody').innerHTML = howTo + (left > 0
     ? `<p>表示中のPOにまだ <b>${left} 点</b> 残っています。続けて次の箱（${fc}-${no + 1}）に詰めますか？</p>`
     : `<p>表示中のPOは<b>すべて箱詰めが終わりました</b>。</p>
-       <p>・まだピッキングリストが残っている → 「次のPOを読む」<br>・もうピッキングリストが無い → 「作業を終える」</p>`;
+       <p>・まだピッキングリストが残っている → 「次のPOを読む」<br>・もうピッキングリストが無い → 「作業を終える」</p>`);
   const nextPo = () => { S.pos = []; S.all = false; addMode = false; save(); render(); say('次のPOのバーコードを読んでください。', 'good'); $('#poIn').focus(); };
   const sameBox = () => { say(`次の箱 ${fc}-${no + 1} に商品を入れてください。`, 'good'); };
   openDlg(left > 0 ? [['新しいPOを読む', 'sec', nextPo], ['続けて次の箱を詰める', 'pri', sameBox]] : [['作業を終える', 'sec', finishWork], ['次のPOを読む', 'pri', nextPo]]);
