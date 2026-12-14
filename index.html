@@ -62,7 +62,7 @@ header h1{font-size:clamp(26px,6vw,40px);flex:1 1 260px}
 </style>
 <header><div class="wrap">
   <div style="flex-basis:100%"><span class="tab">PO 箱詰め（試作）</span> <label class="btn" style="display:inline-flex;align-items:center;min-height:36px;padding:0 12px;border-radius:8px;cursor:pointer;border:1px solid var(--rule);font-size:14px;margin-left:8px">データを読み込む<input id="dataFile" type="file" accept=".json,application/json" hidden></label> <span id="dataName" class="note"></span></div>
-  <h1>箱詰めスキャン <small class="note" style="font-size:12px">版 12/14-27</small></h1>
+  <h1>箱詰めスキャン <small class="note" style="font-size:12px">版 12/14-28</small></h1>
   <div class="start">
     <form class="fcbar" id="poForm">
       <span class="note">ピッキングリスト左上のバーコード</span>
@@ -104,6 +104,7 @@ ul.lines li{display:flex;gap:10px;align-items:center;padding:10px 0;border-top:1
 <main><div class="wrap">
 <section class="pick" aria-labelledby="pickTitle">
   <h2 id="pickTitle">商品</h2>
+  <button type="button" class="sec" id="prodLive" style="width:100%;min-height:52px;border-radius:10px;font-size:16px;margin:4px 0 6px">商品のバーコードを読む</button>
   <div class="prog" id="prog" hidden></div>
   <div class="bar" hidden><i id="barFill" style="width:0"></i></div>
   
@@ -119,7 +120,7 @@ ul.lines li{display:flex;gap:10px;align-items:center;padding:10px 0;border-top:1
     <div class="acts">
       <label class="pri" hidden>写真でまとめて読む<input id="multi" type="file" accept="image/*" capture="environment" hidden></label>
       <label class="sec" hidden>写真で1点照合<input id="single" type="file" accept="image/*" capture="environment" hidden></label>
-      <button type="button" class="pri" id="prodLive" style="grid-column:1/-1;min-height:64px;border-radius:10px;font-size:18px">① 商品のバーコードを読む</button>
+      <button id="shipLive" type="button" class="pri" style="grid-column:1/-1;min-height:64px;border-radius:10px;font-size:18px">送り状のバーコードを読む</button>
     </div>
     <form class="manual" id="manualForm" hidden>
       <input id="manual" inputmode="numeric" autocomplete="off" placeholder="JANで照合（スキャナー可）" aria-label="JANを入力">
@@ -127,7 +128,6 @@ ul.lines li{display:flex;gap:10px;align-items:center;padding:10px 0;border-top:1
     </form>
     <div id="status" role="status" aria-live="polite"></div>
     <ul class="lines" id="curLines"></ul>
-    <button id="shipLive" type="button" class="pri close" style="width:100%;min-height:64px;border-radius:10px">② 送り状を読んで確定</button>
     <label class="btn sec" hidden style="display:flex;align-items:center;justify-content:center;border-radius:8px;cursor:pointer;width:100%;margin-top:8px;min-height:44px;border:1px solid var(--rule)">写真で送り状を読む<input id="ship" type="file" accept="image/*" capture="environment" hidden></label>
     <button id="shipManual" type="button" hidden style="width:100%;margin-top:8px">送り状番号を手で入れて確定</button>
   </div>
@@ -351,7 +351,7 @@ function render() {
   const sib = fcList.filter(f => f !== fc && f.slice(0, 3) === fc.slice(0, 3)).sort();
   $('#fcWarn').textContent = '';
   const nextNo = S.boxes.filter(b => b.fc === fc).length + 1;
-  $('#curTitle').innerHTML = (S.pos.length || S.all) ? `送り状 未読み取り<small>箱に書く番号 ${esc(fc)}-${nextNo}</small>` : '送り状 –';
+  $('#curTitle').textContent = '送り状';
   const n = cur.reduce((s, l) => s + l.qty, 0);
   $('#curInfo').textContent = n ? `${n} 点` : 'まだ何も入っていません';
   $('#curLines').innerHTML = cur.length ? cur.map((l, i) => `<li>
@@ -360,7 +360,7 @@ function render() {
       <span class="q">${l.qty}</span>
       <button type="button" class="sm" data-a="plus" data-i="${i}" aria-label="1個増やす">＋</button>
       <button type="button" class="sm del" data-a="del" data-i="${i}" aria-label="この行を消す">消す</button></li>`).join('')
-    : '<li class="empty">まだ何も入っていません。「① 商品のバーコードを読む」から始めてください。</li>';
+    : '<li class="empty">上の「商品」で入れた商品がここに出ます。全部入れたら「送り状のバーコードを読む」。</li>';
 
   const c = packed(fc), rows = needs(fc);
   const need = rows.reduce((s, r) => s + r.need, 0), got = rows.reduce((s, r) => s + Math.min(r.need, c[r.po + '|' + r.jan] || 0), 0);
