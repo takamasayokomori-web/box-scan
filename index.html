@@ -69,7 +69,7 @@ button:disabled{opacity:.4}
 </style>
 <header><div class="wrap">
   <div style="flex-basis:100%"><span class="tab">PO 箱詰め（試作）</span> <label class="btn" style="display:inline-flex;align-items:center;min-height:36px;padding:0 12px;border-radius:8px;cursor:pointer;border:1px solid var(--rule);font-size:14px;margin-left:8px">データを読み込む<input id="dataFile" type="file" accept=".json,application/json" hidden></label> <span id="dataName" class="note"></span></div>
-  <p class="note" style="margin:0;width:100%">版 12/14-46</p>
+  <p class="note" style="margin:0;width:100%">版 12/14-47</p>
   <div class="start" hidden>
     <form class="fcbar" id="poForm">
       <input id="poIn" type="hidden"><datalist id="poList"></datalist>
@@ -202,7 +202,7 @@ textarea{width:100%;min-height:120px;font:13px/1.4 ui-monospace,monospace;border
   <h2 id="doneTitle">確定した送り状</h2>
   <div class="cards" id="cards"></div>
   <div class="out">
-    <button type="button" id="finish">作業を終える</button>
+    <button type="button" id="finish" class="pri">データ送信</button>
     <button type="button" id="allReset" style="color:#b00020;border-color:#b00020">オールリセット</button>
     <button class="sec" id="copyCsv" type="button" hidden>箱ごとの中身をCSVでコピー</button>
     <button id="reset" type="button" hidden>この端末の記録をすべて消す</button>
@@ -483,10 +483,10 @@ function render() {
 
   const mine = S.boxes.filter(b => b.fc === fc);
   $('#cards').innerHTML = mine.length ? mine.map(b => `<article class="card">
-      <div class="top"><span class="fcn" style="font-size:24px">送り状 ${esc(b.ship)}</span></div>
+      <div class="top"><span class="fcn" style="font-size:24px">送り状 ${esc(b.ship)}</span>${b.sent ? '<span class="vf">✓ 送信済み</span>' : '<span class="nv">未送信</span>'}</div>
       <div class="note">箱に書く番号 ${esc(b.fc)}-${b.no}（${b.no} / ${mine.length}）／ 注文番号 ${esc([...new Set(b.lines.map(l => l.po))].join('・'))}</div>
       <ul>${b.lines.map(l => `<li>${esc(nameOf(l.jan) || l.jan)} × ${l.qty}</li>`).join('')}</ul>
-      <div class="row"><button type="button" data-a="reopen" data-no="${b.no}">箱を開け直す</button></div>
+      ${b.sent ? '' : `<div class="row"><button type="button" data-a="reopen" data-no="${b.no}">箱を開け直す</button></div>`}
     </article>`).join('') : '<p class="note">まだ確定した送り状はありません。</p>';
 }
 
@@ -657,9 +657,41 @@ function afterClose(fc, no, ship) {
        <p>・まだピッキングリストが残っている → 「次のリストを読む」<br>・もうピッキングリストが無い → 「作業を終える」</p>`);
   const nextPo = () => { S.pos = []; S.all = false; addMode = false; save(); render(); say('次のピッキングリスト左上のバーコードを読んでください。', 'good'); $('#poIn').focus(); };
   const sameBox = () => { say(`次の箱 ${fc}-${no + 1} に商品を入れてください。`, 'good'); };
-  openDlg(left > 0 ? [['新しいリストを読む', 'sec', nextPo], ['続けて次の箱を詰める', 'pri', sameBox]] : [['作業を終える', 'sec', finishWork], ['次のリストを読む', 'pri', nextPo]]);
+  openDlg(left > 0 ? [['新しいリストを読む', 'sec', nextPo], ['続けて次の箱を詰める', 'pri', sameBox]] : [['データ送信して終える', 'sec', sendData], ['次のリストを読む', 'pri', nextPo]]);
 }
 // 12/14：「終わったけどどうすれば？」とならないよう、終わりの画面を出す
+// 12/14 横森さん：作業の終わりに、確定した箱のデータを送る（→ スプレッドシート → 出荷事前登録）
+const SEND_URL = '';                       // 受け口（Apps Script）を公開したら入れる
+const SEND_KEY = 'bs-Qp4hyBakRIQz';
+async function sendData() {
+  const todo = S.boxes.filter(b => !b.sent);
+  if (!todo.length) {
+    $('#dlgTitle').textContent = '送るデータはありません';
+    $('#dlgBody').innerHTML = `<p>確定した送り状はすべて送信済みです（${S.boxes.length} 件）。</p>`;
+    openDlg([['閉じる', ''], ['作業を終える', 'pri', finishWork]]); return;
+  }
+  $('#dlgTitle').textContent = `確定した送り状 ${todo.length} 件を送信しますか？`;
+  $('#dlgBody').innerHTML = `<ul style="margin:6px 0 0;padding-left:18px">${todo.map(b => `<li>送り状 ${esc(b.ship)}（${esc(b.fc)}-${b.no}・${b.lines.reduce((t, l) => t + l.qty, 0)} 点）</li>`).join('')}</ul>
+    <p class="note">送信すると、出荷事前登録に使われます。送信した箱は開け直せません。</p>`;
+  openDlg([['やめる', ''], ['送信する', 'pri', async () => {
+    if (!SEND_URL) { say('送信先がまだ設定されていません。電池屋の担当に連絡してください。', 'bad'); return; }
+    const asin = j => { for (const p of DATA) for (const i of p.items) if (i.jan === j) return i.asin || ''; return ''; };
+    const sendId = 'S' + Date.now().toString(36).toUpperCase();
+    const body = { action: 'send', key: SEND_KEY, sendId, sentAt: new Date().toLocaleString('ja-JP'), dataName: DNAME || '',
+      boxes: todo.map(b => ({ fc: b.fc, label: `${b.fc}-${b.no}`, ship: b.ship, at: b.at, lines: b.lines.map(l => ({ po: l.po, jan: l.jan, asin: asin(l.jan), name: nameOf(l.jan) || '', qty: l.qty })) })) };
+    say('送信しています…');
+    try {
+      const r = await fetch(SEND_URL, { method: 'POST', body: JSON.stringify(body) });
+      const j = await r.json();
+      if (!j.ok) throw new Error(j.error || '受け付けられませんでした');
+      todo.forEach(b => b.sent = sendId); save(); render();
+      say(`送信しました（送り状 ${todo.length} 件）。`, 'good');
+      finishWork();
+    } catch (e) {
+      say('送信できませんでした（' + (e.message || e) + '）。電波のよい所でもう一度「データ送信」を押してください。', 'bad');
+    }
+  }]]);
+}
 function finishWork() {
   const today = new Date().toLocaleDateString('ja-JP');
   const mine = S.boxes.filter(b => (b.at || '').startsWith(today));
@@ -902,7 +934,7 @@ function allReset() {
 }
 $('#reset').addEventListener('click', allReset);
 $('#allReset').addEventListener('click', allReset);
-$('#finish').addEventListener('click', finishWork);
+$('#finish').addEventListener('click', sendData);
 
 render();
 }
