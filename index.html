@@ -312,7 +312,7 @@ function render() {
     ? `表示中の PO ` + sel.map(x => `<b>${esc(x)}</b> <button type="button" class="sm" data-delpo="${esc(x)}" aria-label="PO ${esc(x)} を取り消す" style="color:#b00020">×取消</button>`).join('　') + `（${sel.length}件）`
       + ` <button type="button" class="sm" id="addPo">＋ 別のリストも追加</button>`
       + (others ? ` <button type="button" class="sm" id="allPo">同じ納品先のPOをすべて出す（ほか ${others} 件）</button>` : '')
-    : S.all ? 'PO ' + fcs[fc].map(p => esc(p.po)).join('・') : 'まだ PO を読んでいません';
+    : S.all ? 'PO ' + fcs[fc].map(p => esc(p.po)).join('・') : 'まだバーコードを読んでいません';
   document.querySelectorAll('[data-delpo]').forEach(b => b.onclick = () => delPo(b.dataset.delpo));
   const ap = $('#allPo'); if (ap) ap.onclick = () => { S.pos = []; S.all = true; addMode = false; save(); render(); say(''); };
   const ad = $('#addPo'); if (ad) ad.onclick = () => { addMode = true; $('#poIn').value = ''; say('追加するピッキングリスト左上のバーコードを読んでください。', 'good'); $('#poLive').click(); };
