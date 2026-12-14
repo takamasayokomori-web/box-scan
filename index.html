@@ -39,12 +39,19 @@ header h1{font-size:clamp(26px,6vw,40px);flex:1 1 260px}
 .readlist th{font-weight:400;color:var(--mut);text-align:left;padding:3px 8px 3px 0;font-size:13px;width:8.6em;white-space:nowrap}
 .readlist td{font:700 clamp(17px,4.8vw,22px) Inter,sans-serif;padding:3px 4px 3px 0;white-space:nowrap}
 .readlist td[rowspan]{width:4.6em;text-align:right}
+.plist{display:grid;gap:8px;margin-top:8px}
+.pitem{display:grid;grid-template-columns:1fr auto;gap:2px 10px;text-align:left;width:100%;padding:12px 14px;border-radius:10px;border:1px solid var(--rule);background:var(--pan);color:var(--ink);min-height:64px;cursor:pointer}
+.pitem .pnm{font-weight:700;font-size:16px;line-height:1.35}
+.pitem .pjan{grid-column:1;font-size:12px;color:var(--mut)}
+.pitem .pst{grid-row:1/3;grid-column:2;align-self:center;font-weight:700;font-size:15px;white-space:nowrap}
+.pitem .pst.done{color:var(--ok)}.pitem .pst.over{color:var(--red)}
+.pitem.fin{opacity:.55}
 .readlist .grp td,.readlist .grp th{border-top:1px solid var(--rule);padding-top:8px}
 .warn{font-size:14px;font-weight:600;color:var(--red)}
 </style>
 <header><div class="wrap">
   <div style="flex-basis:100%"><span class="tab">PO 箱詰め（試作）</span> <label class="btn" style="display:inline-flex;align-items:center;min-height:36px;padding:0 12px;border-radius:8px;cursor:pointer;border:1px solid var(--rule);font-size:14px;margin-left:8px">データを読み込む<input id="dataFile" type="file" accept=".json,application/json" hidden></label> <span id="dataName" class="note"></span></div>
-  <h1>箱詰めスキャン <small class="note" style="font-size:12px">版 12/14-19</small></h1>
+  <h1>箱詰めスキャン <small class="note" style="font-size:12px">版 12/14-20</small></h1>
   <div class="start">
     <form class="fcbar" id="poForm">
       <span class="note">ピッキングリスト左上のバーコード</span>
@@ -83,11 +90,11 @@ ul.lines li{display:flex;gap:10px;align-items:center;padding:10px 0;border-top:1
 </style>
 <main><div class="wrap">
 <section class="pick" aria-labelledby="pickTitle">
-  <h2 id="pickTitle">ピッキングリスト</h2>
-  <div class="prog" id="prog"></div>
-  <div class="bar"><i id="barFill" style="width:0"></i></div>
-  <p class="note">「① 商品のバーコードを読む」→ 数量を確かめて「箱に入れる」。全部入れたら「② 送り状を読んで箱を確定」。</p>
-  <table><thead><tr><th>商品</th><th style="text-align:end">必要</th><th style="text-align:end">箱詰め</th><th></th></tr></thead><tbody id="pickBody"></tbody></table>
+  <h2 id="pickTitle">商品</h2>
+  <div class="prog" id="prog" hidden></div>
+  <div class="bar" hidden><i id="barFill" style="width:0"></i></div>
+  <p class="note">商品を押す（またはバーコードを読む）→ 数量を確かめて「箱に入れる」。全部入れたら「② 送り状を読んで箱を確定」。</p>
+  <div id="pickBody" class="plist"></div>
 </section>
 
 <section aria-labelledby="curTitle">
@@ -317,12 +324,12 @@ function render() {
   const sel = S.pos.filter(x => fcs[fc].some(p => p.po === x)), others = fcs[fc].length - sel.length;
   // 12/14 横森さん：読んだバーコード（エアロジの注文ID）→ 注文番号（PO）→ 納品先 の順に出す
   const slipOf = x => { const p = DATA.find(d => d.po === x); return (S.read && S.read[x]) || (p && p.slip) || ''; };
-  $('#fcRow').hidden = !(sel.length || S.all);
-  $('#addRow').hidden = !sel.length;
+  $('#fcRow').hidden = true;
+  $('#addRow').hidden = true;
   $('#fcPos').innerHTML = sel.length
     ? `<table class="readlist">` + sel.map((x, k) => `<tr class="${k ? 'grp' : ''}"><th>読んだバーコード</th><td>${esc(slipOf(x))}</td>
           <td rowspan="2"><button type="button" class="sm" data-delpo="${esc(x)}" aria-label="${esc(x)} を取り消す" style="color:#b00020">×取消</button></td></tr>
-        <tr><th>注文番号</th><td>${esc(x)}</td></tr>`).join('') + `</table>`
+        <tr><th>注文番号</th><td>${esc(x)}</td></tr>`).join('') + `<tr class="grp"><th>納品先</th><td colspan="2">${esc(fc)}</td></tr></table>`
 
     : S.all ? '<p class="note">注文番号 ' + fcs[fc].map(p => esc(p.po)).join('・') + '</p>' : '<p class="note">まだバーコードを読んでいません</p>';
   document.querySelectorAll('[data-delpo]').forEach(b => b.onclick = () => delPo(b.dataset.delpo));
@@ -347,12 +354,12 @@ function render() {
   const boxes = S.boxes.filter(b => b.fc === fc).length;
   $('#prog').innerHTML = `<div><b>${got}/${need}</b>箱詰め済み</div><div><b>${need - got}</b>残り</div><div><b>${boxes}</b>確定した箱</div>`;
   $('#barFill').style.width = (need ? got / need * 100 : 0) + '%';
-  $('#pickBody').innerHTML = !rows.length ? '<tr><td colspan="4" class="note">ピッキングリスト左上のバーコードを読むと、ここに商品が出ます。</td></tr>' : rows.map(r => {
-    const g = c[r.po + '|' + r.jan] || 0;
-    const cls = g > r.need ? 'over' : g === r.need ? 'full' : '';
-    const v = S.ver[fc + '|' + r.jan] ? '<span class="vf">✓ 照合済</span>' : '<span class="nv">未照合</span>';
-    const left = r.need - g;
-    return `<tr class="${cls}"><td>${esc(r.name)}<br><span class="note">${esc(r.jan)} ／ PO ${esc(r.po)}</span> ${v}</td><td class="n">${r.need}</td><td class="n">${g === r.need ? '<span class="ok">✓ ' + g + '</span>' : g}</td><td>${left > 0 ? `<button type="button" class="sec put" data-put="${esc(r.po)}|${esc(r.jan)}">入れる</button>` : ''}</td></tr>`;
+  // 12/14 横森さん：進み具合の数字ではなく、商品を押して選べる一覧にする
+  $('#pickBody').innerHTML = !rows.length ? '<p class="note">ピッキングリスト左上のバーコードを読むと、ここに商品が出ます。</p>' : rows.map(r => {
+    const g = c[r.po + '|' + r.jan] || 0, left = r.need - g;
+    const st = g > r.need ? `<span class="pst over">多い（${g}/${r.need}）</span>` : left <= 0 ? `<span class="pst done">✓ 入れ終わり</span>` : `<span class="pst">あと ${left} 個</span>`;
+    return `<button type="button" class="pitem ${left <= 0 ? 'fin' : ''}" data-put="${esc(r.po)}|${esc(r.jan)}">
+      <span class="pnm">${esc(r.name)}</span><span class="pjan">${esc(r.jan)}</span>${st}</button>`;
   }).join('');
 
   const mine = S.boxes.filter(b => b.fc === fc);
@@ -642,7 +649,7 @@ onFile('#single', async f => {
   if (!c.length) { say('バーコードが読めませんでした。近づいて撮り直してください。', 'bad'); return; }
   verifyJan(c[0]);
 });
-$('#pickBody').addEventListener('click', e => { const b = e.target.closest('button[data-put]'); if (!b) return; const [po, jan] = b.dataset.put.split('|'); putQty(po, jan); });
+$('#pickBody').addEventListener('click', e => { const b = e.target.closest('[data-put]'); if (!b) return; const [po, jan] = b.dataset.put.split('|'); putQty(po, jan); });
 onFile('#ship', onShip);
 $('#shipManual').addEventListener('click', shipByHand);
 $('#poLive').addEventListener('click', () => liveScan('ピッキングリスト左上のバーコード', ['Code39', 'Code128', 'QRCode'], t => {
