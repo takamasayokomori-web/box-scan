@@ -62,7 +62,7 @@ header h1{font-size:clamp(26px,6vw,40px);flex:1 1 260px}
 </style>
 <header><div class="wrap">
   <div style="flex-basis:100%"><span class="tab">PO 箱詰め（試作）</span> <label class="btn" style="display:inline-flex;align-items:center;min-height:36px;padding:0 12px;border-radius:8px;cursor:pointer;border:1px solid var(--rule);font-size:14px;margin-left:8px">データを読み込む<input id="dataFile" type="file" accept=".json,application/json" hidden></label> <span id="dataName" class="note"></span></div>
-  <h1>箱詰めスキャン <small class="note" style="font-size:12px">版 12/14-26</small></h1>
+  <h1>箱詰めスキャン <small class="note" style="font-size:12px">版 12/14-27</small></h1>
   <div class="start">
     <form class="fcbar" id="poForm">
       <span class="note">ピッキングリスト左上のバーコード</span>
@@ -83,6 +83,8 @@ main .wrap{display:grid;gap:20px;grid-template-columns:minmax(0,1fr);padding-top
 .box{background:var(--pan);border-radius:14px;padding:16px}
 .boxhead{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
 .boxno{font-family:"Source Serif 4",serif;font-size:clamp(34px,9vw,52px);line-height:1}
+.shipno{font:700 clamp(22px,6vw,30px) Inter,sans-serif;line-height:1.2;margin:0}
+.shipno small{display:block;font-size:14px;font-weight:400;color:var(--mut);margin-top:4px}
 .acts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0}
 .acts label{display:flex;align-items:center;justify-content:center;text-align:center;min-height:64px;border-radius:10px;cursor:pointer;padding:6px 10px;line-height:1.3}
 .manual{display:flex;gap:8px}
@@ -111,7 +113,7 @@ ul.lines li{display:flex;gap:10px;align-items:center;padding:10px 0;border-top:1
 <section aria-labelledby="curTitle">
   <div class="box">
     <div class="boxhead">
-      <h2 id="curTitle" class="boxno">箱 –</h2>
+      <h2 id="curTitle" class="shipno">送り状 –</h2>
       <span id="curInfo" class="note"></span>
     </div>
     <div class="acts">
@@ -125,7 +127,7 @@ ul.lines li{display:flex;gap:10px;align-items:center;padding:10px 0;border-top:1
     </form>
     <div id="status" role="status" aria-live="polite"></div>
     <ul class="lines" id="curLines"></ul>
-    <button id="shipLive" type="button" class="pri close" style="width:100%;min-height:64px;border-radius:10px">② 送り状を読んで箱を確定</button>
+    <button id="shipLive" type="button" class="pri close" style="width:100%;min-height:64px;border-radius:10px">② 送り状を読んで確定</button>
     <label class="btn sec" hidden style="display:flex;align-items:center;justify-content:center;border-radius:8px;cursor:pointer;width:100%;margin-top:8px;min-height:44px;border:1px solid var(--rule)">写真で送り状を読む<input id="ship" type="file" accept="image/*" capture="environment" hidden></label>
     <button id="shipManual" type="button" hidden style="width:100%;margin-top:8px">送り状番号を手で入れて確定</button>
   </div>
@@ -161,8 +163,7 @@ td .put{min-height:40px;padding:0 12px;white-space:nowrap}
 textarea{width:100%;min-height:120px;font:13px/1.4 ui-monospace,monospace;border:1px solid var(--rule);border-radius:8px;background:var(--pan);color:var(--ink);padding:8px}
 </style>
 <section class="done" aria-labelledby="doneTitle">
-  <h2 id="doneTitle">確定した箱</h2>
-  <p class="note">箱ごとにラベル（試作の見本）を表示します。</p>
+  <h2 id="doneTitle">確定した送り状</h2>
   <div class="cards" id="cards"></div>
   <div class="out">
     <button type="button" id="finish">作業を終える</button>
@@ -350,9 +351,9 @@ function render() {
   const sib = fcList.filter(f => f !== fc && f.slice(0, 3) === fc.slice(0, 3)).sort();
   $('#fcWarn').textContent = '';
   const nextNo = S.boxes.filter(b => b.fc === fc).length + 1;
-  $('#curTitle').textContent = (S.pos.length || S.all) ? `箱 ${fc}-${nextNo}` : '箱 –';
+  $('#curTitle').innerHTML = (S.pos.length || S.all) ? `送り状 未読み取り<small>箱に書く番号 ${esc(fc)}-${nextNo}</small>` : '送り状 –';
   const n = cur.reduce((s, l) => s + l.qty, 0);
-  $('#curInfo').textContent = n ? `この箱に ${n} 点` : '空の箱';
+  $('#curInfo').textContent = n ? `${n} 点` : 'まだ何も入っていません';
   $('#curLines').innerHTML = cur.length ? cur.map((l, i) => `<li>
       <div class="nm"><b>${esc(nameOf(l.jan) || l.jan)}</b><span>${esc(l.jan)} ／ PO ${esc(l.po)}</span></div>
       <button type="button" class="sm" data-a="minus" data-i="${i}" aria-label="1個減らす">−</button>
@@ -391,13 +392,11 @@ function render() {
 
   const mine = S.boxes.filter(b => b.fc === fc);
   $('#cards').innerHTML = mine.length ? mine.map(b => `<article class="card">
-      <div class="top"><span class="fcn">${esc(b.fc)}</span><span class="bn">${b.no} / ${mine.length}</span></div>
-      <div class="note">PO ${esc([...new Set(b.lines.map(l => l.po))].join('・'))}</div>
-      <div class="note">送り状 ${esc(b.ship)}</div>
+      <div class="top"><span class="fcn" style="font-size:24px">送り状 ${esc(b.ship)}</span></div>
+      <div class="note">箱に書く番号 ${esc(b.fc)}-${b.no}（${b.no} / ${mine.length}）／ 注文番号 ${esc([...new Set(b.lines.map(l => l.po))].join('・'))}</div>
       <ul>${b.lines.map(l => `<li>${esc(nameOf(l.jan) || l.jan)} × ${l.qty}</li>`).join('')}</ul>
-      <div class="test">見本です（本番のラベルではありません）</div>
       <div class="row"><button type="button" data-a="reopen" data-no="${b.no}">箱を開け直す</button></div>
-    </article>`).join('') : '<p class="note">まだ確定した箱はありません。</p>';
+    </article>`).join('') : '<p class="note">まだ確定した送り状はありません。</p>';
 }
 
 function say(msg, cls) { const s = $('#status'); s.textContent = msg; s.className = cls || ''; if (!$('#live').hidden) $('#liveMsg').textContent = msg || '赤い線をバーコードに合わせてください'; }
@@ -536,11 +535,11 @@ function closeBox(ship) {
   const bad = !yamatoOk(ship);
   const no = S.boxes.filter(b => b.fc === fc).length + 1, n = cur.reduce((t, l) => t + l.qty, 0);
   // 12/14：読んだらすぐ確定せず、中身と送り状を見せて「確定する」を押してもらう
-  $('#dlgTitle').textContent = `箱 ${fc}-${no} を確定しますか？`;
-  $('#dlgBody').innerHTML = `<p>送り状 <b>${esc(ship)}</b>${bad ? '<br><span style="color:#b00020;font-weight:600">ヤマトの送り状番号の形（12桁）に合いません。番号を確かめてください。</span>' : ''}</p>
-    <p class="note">この箱の中身 ${n} 点（PO ${esc([...new Set(cur.map(l => l.po))].join('・'))}）</p>
+  $('#dlgTitle').textContent = `送り状 ${ship} で確定しますか？`;
+  $('#dlgBody').innerHTML = `<p>送り状 <b>${esc(ship)}</b>（箱に書く番号 ${esc(fc)}-${no}）${bad ? '<br><span style="color:#b00020;font-weight:600">ヤマトの送り状番号の形（12桁）に合いません。番号を確かめてください。</span>' : ''}</p>
+    <p class="note">中身 ${n} 点（注文番号 ${esc([...new Set(cur.map(l => l.po))].join('・'))}）</p>
     <ul style="margin:6px 0 0;padding-left:18px">${cur.map(l => `<li>${esc(nameOf(l.jan) || l.jan)} × ${l.qty}</li>`).join('')}</ul>`;
-  openDlg([['やめる', '', () => say('箱の確定をやめました。', 'bad')], ['確定する', 'pri', () => {
+  openDlg([['やめる', '', () => say('確定をやめました。', 'bad')], ['確定する', 'pri', () => {
     S.boxes.push({ fc, no, ship, lines: cur, at: new Date().toLocaleString('ja-JP') });
     S.open[fc] = [];
     save(); render(); afterClose(fc, no, ship);
@@ -549,8 +548,8 @@ function closeBox(ship) {
 // 確定のあと：次に何をするかを選んでもらう
 function afterClose(fc, no, ship) {
   const c = packed(fc), rows = needs(fc), left = rows.reduce((t, r) => t + Math.max(0, r.need - (c[r.po + '|' + r.jan] || 0)), 0);
-  say(`箱 ${fc}-${no} を確定しました（送り状 ${ship}）。`, 'good');
-  $('#dlgTitle').textContent = `✓ 箱 ${fc}-${no} を確定しました`;
+  say(`送り状 ${ship} を確定しました（箱 ${fc}-${no}）。`, 'good');
+  $('#dlgTitle').textContent = `✓ 送り状 ${ship} を確定しました`;
   // 12/14 横森さん：梱包が終わったら、送り状の貼り方と箱への書き方を出す
   const howTo = `<div style="border:2px solid #e3120b;border-radius:10px;padding:10px 12px;margin:4px 0 12px">
       <p style="margin:0 0 6px;font-weight:700">この箱にすること</p>
@@ -574,7 +573,7 @@ function finishWork() {
   S.pos = []; S.all = false; addMode = false; save(); render();
   say('お疲れさまでした。今日の箱詰めは終わりです。', 'good');
   $('#dlgTitle').textContent = 'お疲れさまでした';
-  $('#dlgBody').innerHTML = `<p>今日確定した箱：<b>${mine.length} 箱</b>（PO ${pos.length} 件）</p>
+  $('#dlgBody').innerHTML = `<p>今日確定した送り状：<b>${mine.length} 件</b>（注文番号 ${pos.length} 件）</p>
     <p>・箱は送り状を貼って、いつもの出荷場所へ置いてください。<br>・この画面は閉じて大丈夫です（記録はこの端末に残っています）。<br>・次に使うときは、ピッキングリスト左上のバーコードを読むところから始めます。</p>`;
   openDlg([['閉じる', 'pri']]);
 }
