@@ -65,7 +65,7 @@ header h1{font-size:clamp(26px,6vw,40px);flex:1 1 260px}
 </style>
 <header><div class="wrap">
   <div style="flex-basis:100%"><span class="tab">PO 箱詰め（試作）</span> <label class="btn" style="display:inline-flex;align-items:center;min-height:36px;padding:0 12px;border-radius:8px;cursor:pointer;border:1px solid var(--rule);font-size:14px;margin-left:8px">データを読み込む<input id="dataFile" type="file" accept=".json,application/json" hidden></label> <span id="dataName" class="note"></span></div>
-  <h1 style="font-size:24px;margin:0 0 6px;flex:none;width:100%">注文ID <small class="note" style="font-size:12px;font-family:Inter,sans-serif">版 12/14-33</small></h1>
+  <h1 style="font-size:24px;margin:0 0 6px;flex:none;width:100%">注文ID <small class="note" style="font-size:12px;font-family:Inter,sans-serif">版 12/14-34</small></h1>
   <div class="start">
     <form class="fcbar" id="poForm">
       <input id="poIn" type="hidden"><datalist id="poList"></datalist>
@@ -130,7 +130,7 @@ ul.lines li{display:flex;gap:10px;align-items:center;padding:10px 0;border-top:1
       <button class="sec" type="submit">追加</button>
     </form>
     <div id="status" role="status" aria-live="polite"></div>
-    <ul class="lines" id="curLines"></ul>
+    <ul class="lines" id="curLines" hidden></ul>
     <label class="btn sec" hidden style="display:flex;align-items:center;justify-content:center;border-radius:8px;cursor:pointer;width:100%;margin-top:8px;min-height:44px;border:1px solid var(--rule)">写真で送り状を読む<input id="ship" type="file" accept="image/*" capture="environment" hidden></label>
     <button id="shipManual" type="button" hidden style="width:100%;margin-top:8px">送り状番号を手で入れて確定</button>
   </div>
