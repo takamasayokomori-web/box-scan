@@ -65,7 +65,7 @@ header h1{font-size:clamp(26px,6vw,40px);flex:1 1 260px}
 </style>
 <header><div class="wrap">
   <div style="flex-basis:100%"><span class="tab">PO 箱詰め（試作）</span> <label class="btn" style="display:inline-flex;align-items:center;min-height:36px;padding:0 12px;border-radius:8px;cursor:pointer;border:1px solid var(--rule);font-size:14px;margin-left:8px">データを読み込む<input id="dataFile" type="file" accept=".json,application/json" hidden></label> <span id="dataName" class="note"></span></div>
-  <h1 style="font-size:24px;margin:0 0 6px;flex:none;width:100%">注文ID <small class="note" style="font-size:12px;font-family:Inter,sans-serif">版 12/14-32</small></h1>
+  <h1 style="font-size:24px;margin:0 0 6px;flex:none;width:100%">注文ID <small class="note" style="font-size:12px;font-family:Inter,sans-serif">版 12/14-33</small></h1>
   <div class="start">
     <form class="fcbar" id="poForm">
       <input id="poIn" type="hidden"><datalist id="poList"></datalist>
@@ -107,6 +107,7 @@ ul.lines li{display:flex;gap:10px;align-items:center;padding:10px 0;border-top:1
 <section class="pick" aria-labelledby="pickTitle">
   <h2 id="pickTitle">商品</h2>
   <button type="button" class="pri" id="prodLive" style="width:100%;min-height:64px;border-radius:10px;font-size:18px;margin:4px 0 6px">商品のバーコードを読む</button>
+  <p class="warn" style="margin:4px 0 8px">⚠ 箱に入れる前に、商品のバーコード（JAN）がリストと合っているか確認してください。</p>
   <div class="prog" id="prog" hidden></div>
   <div class="bar" hidden><i id="barFill" style="width:0"></i></div>
   
@@ -380,13 +381,9 @@ function render() {
     const st = fixed ? `<span class="pst done">✓ 確定（${g}個）</span>` : '';
     // 12/14 横森さん：商品のバーコードを読むまでは数を入れられない（取り違え防止）
     const ok = S.ver[fc + '|' + r.jan];
-    if (!fixed && !ok) return `<div class="pitem lock" data-jan="${esc(r.jan)}">
+    return `<div class="pitem ${fixed ? 'fin' : ok ? 'open' : ''}" data-jan="${esc(r.jan)}">
       <div class="phead"><span class="pnm">${esc(r.name)}</span><span class="pneed">${r.need}個</span></div>
-      <span class="pjan">${esc(r.jan)}</span>
-      <div class="pact"><span class="pst">${g ? g + ' / ' + r.need + '個　' : ''}商品のバーコードを読んでください</span></div></div>`;
-    return `<div class="pitem ${fixed ? 'fin' : 'open'}" data-jan="${esc(r.jan)}">
-      <div class="phead"><span class="pnm">${esc(r.name)}</span><span class="pneed">${r.need}個</span></div>
-      <span class="pjan">${esc(r.jan)}</span>
+      <span class="pjan">${esc(r.jan)}${ok && !fixed ? ' <span class="vf">✓ バーコード照合済</span>' : ''}</span>
       <div class="pact">${st}
         ${fixed ? `<button type="button" class="sm" data-act="unfix" data-k="${esc(k)}">確定を取消</button>` : `
         <span class="step">
@@ -699,7 +696,6 @@ $('#pickBody').addEventListener('click', e => {
     if (l) l.qty = n; else L.push({ po, jan, qty: n });
   };
   const inBox = line ? line.qty : 0;
-  if (!S.ver[fc + '|' + jan] && b.dataset.act !== 'unfix') { say('先に商品のバーコードを読んでください。', 'bad'); return; }
   if (b.dataset.act === 'plus') {
     if (total() >= r.need) { say(`${r.name} はもう ${r.need}個 入っています。多く入れるときは数字を押して入力してください。`, 'bad'); return; }
     setBox(inBox + 1);
