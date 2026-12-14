@@ -62,7 +62,7 @@ header h1{font-size:clamp(26px,6vw,40px);flex:1 1 260px}
 </style>
 <header><div class="wrap">
   <div style="flex-basis:100%"><span class="tab">PO 箱詰め（試作）</span> <label class="btn" style="display:inline-flex;align-items:center;min-height:36px;padding:0 12px;border-radius:8px;cursor:pointer;border:1px solid var(--rule);font-size:14px;margin-left:8px">データを読み込む<input id="dataFile" type="file" accept=".json,application/json" hidden></label> <span id="dataName" class="note"></span></div>
-  <h1>箱詰めスキャン <small class="note" style="font-size:12px">版 12/14-25</small></h1>
+  <h1>箱詰めスキャン <small class="note" style="font-size:12px">版 12/14-26</small></h1>
   <div class="start">
     <form class="fcbar" id="poForm">
       <span class="note">ピッキングリスト左上のバーコード</span>
@@ -308,10 +308,11 @@ function putQty(po, jan) {
   const v = S.ver[fc + '|' + jan];
   $('#dlgTitle').textContent = r.name;
   $('#dlgBody').innerHTML = `<p class="note">${esc(jan)} ／ PO ${esc(po)} ／ 必要 ${r.need}・残り ${left}　${v ? '<span class="vf">✓ 照合済</span>' : '<span class="nv">未照合（商品を1点読むと照合できます）</span>'}</p>
-    <div class="qin"><button type="button" data-q="-1" aria-label="1減らす">−</button><input type="number" id="qty" inputmode="numeric" min="0" value="${left}"><button type="button" data-q="1" aria-label="1増やす">＋</button></div>`;
-  $('#dlgBody').onclick = e => { const b = e.target.closest('button[data-q]'); if (!b) return; const i = $('#qty'); i.value = Math.max(0, (+i.value || 0) + (+b.dataset.q)); };
+    ${left > 0 ? `<label style="font-size:15px">箱に入れる数<select id="qty" style="display:block;width:100%;font-size:28px;padding:8px;margin-top:6px;min-height:56px">${
+      Array.from({ length: left }, (_, i) => left - i).map(n => `<option value="${n}">${n} 個</option>`).join('')}</select></label>` : '<p><b>この商品は必要な数がもう全部入っています。</b></p>'}`;
+  $('#dlgBody').onclick = null;
   openDlg([['やめる', ''], ['箱に入れる', 'pri', () => {
-    const q = Math.floor(+$('#qty').value || 0); if (q <= 0) return;
+    const q = Math.min(left, Math.floor(+($('#qty') || {}).value || 0)); if (q <= 0) return;
     const cur = (S.open[fc] ||= []); const line = cur.find(l => l.po === po && l.jan === jan);
     if (line) line.qty += q; else cur.push({ po, jan, qty: q });
     save(); render(); say(`${r.name} を ${q} 個入れました${q > left ? `（必要数より ${q - left} 多い）` : ''}。`, q > left ? 'bad' : 'good');
@@ -740,7 +741,11 @@ $('#manualForm').addEventListener('submit', e => {
 $('#curLines').addEventListener('click', e => {
   const b = e.target.closest('button[data-a]'); if (!b) return;
   const cur = S.open[S.fc] || [], l = cur[+b.dataset.i]; if (!l) return;
-  if (b.dataset.a === 'plus') l.qty++;
+  if (b.dataset.a === 'plus') {
+    const r = needs(S.fc).find(x => x.po === l.po && x.jan === l.jan);
+    if (r && (packed(S.fc)[l.po + '|' + l.jan] || 0) >= r.need) { say(`${r.name} はもう ${r.need}個 入っています。`, 'bad'); return; }
+    l.qty++;
+  }
   if (b.dataset.a === 'minus') l.qty--;
   if (b.dataset.a === 'del' || l.qty <= 0) { cur.splice(+b.dataset.i, 1); say(`${nameOf(l.jan) || l.jan} を箱から消しました。`); }
   save(); render();
