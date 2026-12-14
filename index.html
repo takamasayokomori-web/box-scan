@@ -69,7 +69,7 @@ button:disabled{opacity:.4}
 </style>
 <header><div class="wrap">
   <div style="flex-basis:100%"><span class="tab">PO 箱詰め（試作）</span> <label class="btn" style="display:inline-flex;align-items:center;min-height:36px;padding:0 12px;border-radius:8px;cursor:pointer;border:1px solid var(--rule);font-size:14px;margin-left:8px">データを読み込む<input id="dataFile" type="file" accept=".json,application/json" hidden></label> <span id="dataName" class="note"></span></div>
-  <h1 style="font-size:24px;margin:0 0 6px;flex:none;width:100%">注文ID <small class="note" style="font-size:12px;font-family:Inter,sans-serif">版 12/14-41</small></h1>
+  <h1 style="font-size:24px;margin:0 0 6px;flex:none;width:100%">注文ID <small class="note" style="font-size:12px;font-family:Inter,sans-serif">版 12/14-42</small></h1>
   <div class="start">
     <form class="fcbar" id="poForm">
       <input id="poIn" type="hidden"><datalist id="poList"></datalist>
@@ -379,7 +379,12 @@ function render() {
   $('#curInfo').textContent = n ? `${n} 点` : 'まだ何も入っていません';
   const packed_ = packOk(fc);
   $('#packOk').textContent = packed_ ? '✓ 梱包完了（取消）' : '梱包完了';
-  $('#packOk').className = packed_ ? 'sec okb' : 'sec';
+  // 12/14 横森さん：順番に進む。今押すボタンだけ赤、まだのボタンは押せない
+  const hasList = !!(S.pos.length || S.all);
+  $('#poLive').className = hasList ? 'sec' : 'pri';
+  $('#prodLive').className = hasList && !packed_ ? 'pri' : 'sec';
+  $('#prodLive').disabled = !hasList;
+  $('#packOk').className = packed_ ? 'sec okb' : n ? 'pri' : 'sec';
   $('#packOk').disabled = !n;
   $('#addPo2').disabled = !(S.pos.length || S.all) || packed_;
   $('#shipLive').disabled = !packed_;
