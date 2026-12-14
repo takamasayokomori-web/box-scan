@@ -271,6 +271,30 @@ if (location.hash.startsWith('#d=')) {
   })();
   throw new Error('loading data');
 }
+// 12/15：最新のデータを GitHub の data.enc から取る。中身は合言葉（鍵）で暗号化してあり、鍵が無いと読めない。
+// 鍵は最初に1回だけ #k=… 付きのリンクで開いて端末に入れる（# 以降はサーバーに送られない）
+if (location.hash.startsWith('#k=')) {
+  localStorage.setItem('box-key', decodeURIComponent(location.hash.slice(3)));
+  history.replaceState(null, '', location.pathname);
+}
+(async () => {
+  const k = localStorage.getItem('box-key'); if (!k) return;
+  try {
+    const r = await fetch('data.enc?t=' + Date.now(), {cache: 'no-store'}); if (!r.ok) return;
+    const e = await r.json();
+    if (e.made && e.made === localStorage.getItem('box-data-made')) return;   // もう入っている
+    const b = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+    const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(k), 'PBKDF2', false, ['deriveKey']);
+    const key = await crypto.subtle.deriveKey({name: 'PBKDF2', salt: b(e.salt), iterations: e.iter, hash: 'SHA-256'},
+                                              base, {name: 'AES-GCM', length: 256}, false, ['decrypt']);
+    const pt = await crypto.subtle.decrypt({name: 'AES-GCM', iv: b(e.iv)}, key, b(e.ct));
+    const j = JSON.parse(new TextDecoder().decode(pt)); const d = Array.isArray(j) ? j : j.data;
+    if (!Array.isArray(d) || !d.length) return;
+    localStorage.setItem('box-data', JSON.stringify(d)); localStorage.setItem('box-data-name', j.name || '最新');
+    localStorage.setItem('box-data-made', e.made || '');
+    location.reload();
+  } catch (err) { const t = document.getElementById('status'); if (t) { t.textContent = '最新のデータを開けませんでした（合言葉のリンクを開き直してください）'; t.className = 'bad'; } }
+})();
 let DATA = [];
 try { DATA = JSON.parse(localStorage.getItem('box-data') || '[]'); } catch (e) {}
 const DNAME = localStorage.getItem('box-data-name') || '';
@@ -285,7 +309,7 @@ document.getElementById('dataFile').addEventListener('change', async e => {
 });
 if (DNAME) document.getElementById('dataName').textContent = 'データ：' + DNAME;
 if (!DATA.length) {
-  document.querySelector('main').innerHTML = '<div class="wrap"><div class="box" style="margin-top:18px"><h2>データが入っていません</h2><p>上の「データを読み込む」で、マイチャットのデータファイル（.json）を選んでください。データはこの端末の中だけに保存し、どこにも送りません。</p></div></div>';
+  document.querySelector('main').innerHTML = '<div class="wrap"><div class="box" style="margin-top:18px"><h2>データが入っていません</h2><p>合言葉付きのリンク（マイチャット）を一度開くと、最新のデータが自動で入ります。または上の「データを読み込む」で .json を選んでください。</p></div></div>';
   for (const id of ['poLive', 'poPhoto']) { const el = document.getElementById(id); if (el) el.addEventListener('click', ev => { ev.preventDefault(); alert('先に上の「データを読み込む」で、マイチャットのデータファイル（.json）を選んでください。'); }); }
   throw new Error('no data');
 }
