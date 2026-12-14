@@ -39,14 +39,12 @@ header h1{font-size:clamp(26px,6vw,40px);flex:1 1 260px}
 </style>
 <header><div class="wrap">
   <div style="flex-basis:100%"><span class="tab">PO 箱詰め（試作）</span> <label class="btn" style="display:inline-flex;align-items:center;min-height:36px;padding:0 12px;border-radius:8px;cursor:pointer;border:1px solid var(--rule);font-size:14px;margin-left:8px">データを読み込む<input id="dataFile" type="file" accept=".json,application/json" hidden></label> <span id="dataName" class="note"></span></div>
-  <h1>箱詰めスキャン <small class="note" style="font-size:12px">版 12/14-13</small></h1>
+  <h1>箱詰めスキャン <small class="note" style="font-size:12px">版 12/14-14</small></h1>
   <div class="start">
     <form class="fcbar" id="poForm">
       <span class="note">ピッキングリスト左上のバーコード</span>
       <input id="poIn" type="hidden"><datalist id="poList"></datalist>
       <button class="pri" type="button" id="poLive" style="min-height:52px;font-size:17px;padding:0 20px">バーコードを読む</button>
-      <button type="button" id="finish" style="margin-left:auto">作業を終える</button>
-      <button type="button" id="allReset" style="color:#b00020;border-color:#b00020">オールリセット</button>
     </form>
     <div class="fcnow"><span class="note">納品先</span><b id="fcBig"></b><span id="fcPos" class="note"></span></div>
     <div id="fcWarn" class="warn"></div>
@@ -142,7 +140,9 @@ textarea{width:100%;min-height:120px;font:13px/1.4 ui-monospace,monospace;border
   <p class="note">箱ごとにラベル（試作の見本）を表示します。</p>
   <div class="cards" id="cards"></div>
   <div class="out">
-    <button class="sec" id="copyCsv" type="button">箱ごとの中身をCSVでコピー</button>
+    <button type="button" id="finish">作業を終える</button>
+    <button type="button" id="allReset" style="color:#b00020;border-color:#b00020">オールリセット</button>
+    <button class="sec" id="copyCsv" type="button" hidden>箱ごとの中身をCSVでコピー</button>
     <button id="reset" type="button" hidden>この端末の記録をすべて消す</button>
   </div>
   <textarea id="csv" readonly aria-label="CSV" hidden></textarea>
