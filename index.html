@@ -36,15 +36,15 @@ header h1{font-size:clamp(26px,6vw,40px);flex:1 1 260px}
 .fcnow{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
 .fcnow b{font:700 clamp(28px,8vw,40px) Inter,sans-serif;line-height:1;color:var(--red)}
 .readlist{margin:6px 0 8px;border-collapse:collapse;width:100%;max-width:560px;table-layout:fixed}
-.readlist th{font-weight:400;color:var(--mut);text-align:left;padding:3px 8px 3px 0;font-size:13px;width:7.6em}
-.readlist td{font:700 clamp(18px,5.4vw,22px) Inter,sans-serif;padding:3px 4px 3px 0;white-space:nowrap}
+.readlist th{font-weight:400;color:var(--mut);text-align:left;padding:3px 8px 3px 0;font-size:13px;width:8.6em;white-space:nowrap}
+.readlist td{font:700 clamp(17px,4.8vw,22px) Inter,sans-serif;padding:3px 4px 3px 0;white-space:nowrap}
 .readlist td[rowspan]{width:4.6em;text-align:right}
 .readlist .grp td,.readlist .grp th{border-top:1px solid var(--rule);padding-top:8px}
 .warn{font-size:14px;font-weight:600;color:var(--red)}
 </style>
 <header><div class="wrap">
   <div style="flex-basis:100%"><span class="tab">PO 箱詰め（試作）</span> <label class="btn" style="display:inline-flex;align-items:center;min-height:36px;padding:0 12px;border-radius:8px;cursor:pointer;border:1px solid var(--rule);font-size:14px;margin-left:8px">データを読み込む<input id="dataFile" type="file" accept=".json,application/json" hidden></label> <span id="dataName" class="note"></span></div>
-  <h1>箱詰めスキャン <small class="note" style="font-size:12px">版 12/14-17</small></h1>
+  <h1>箱詰めスキャン <small class="note" style="font-size:12px">版 12/14-18</small></h1>
   <div class="start">
     <form class="fcbar" id="poForm">
       <span class="note">ピッキングリスト左上のバーコード</span>
