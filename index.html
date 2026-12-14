@@ -40,10 +40,15 @@ header h1{font-size:clamp(26px,6vw,40px);flex:1 1 260px}
 .readlist td{font:700 clamp(17px,4.8vw,22px) Inter,sans-serif;padding:3px 4px 3px 0;white-space:nowrap}
 .readlist td[rowspan]{width:4.6em;text-align:right}
 .plist{display:grid;gap:8px;margin-top:8px}
-.pitem{display:grid;grid-template-columns:1fr auto;gap:2px 10px;text-align:left;width:100%;padding:12px 14px;border-radius:10px;border:1px solid var(--rule);background:var(--pan);color:var(--ink);min-height:64px;cursor:pointer}
+.pitem{padding:12px 14px;border-radius:10px;border:1px solid var(--rule);background:var(--pan);color:var(--ink)}
+.pitem .phead{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
 .pitem .pnm{font-weight:700;font-size:16px;line-height:1.35}
-.pitem .pjan{grid-column:1;font-size:12px;color:var(--mut)}
-.pitem .pst{grid-row:1/3;grid-column:2;align-self:center;font-weight:700;font-size:15px;white-space:nowrap}
+.pitem .pneed{font:800 22px Inter,sans-serif;white-space:nowrap}
+.pitem .pjan{display:block;font-size:12px;color:var(--mut);margin-top:2px}
+.pitem .pact{display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap}
+.pitem .pact button{min-height:44px;padding:0 16px;border-radius:8px;font-size:15px}
+.pitem .pact button:disabled{opacity:.35}
+.pitem .pst{margin-right:auto;font-weight:700;font-size:15px;white-space:nowrap}
 .pitem .pst.done{color:var(--ok)}.pitem .pst.over{color:var(--red)}
 .pitem.fin{opacity:.55}
 .readlist .grp td,.readlist .grp th{border-top:1px solid var(--rule);padding-top:8px}
@@ -51,7 +56,7 @@ header h1{font-size:clamp(26px,6vw,40px);flex:1 1 260px}
 </style>
 <header><div class="wrap">
   <div style="flex-basis:100%"><span class="tab">PO 箱詰め（試作）</span> <label class="btn" style="display:inline-flex;align-items:center;min-height:36px;padding:0 12px;border-radius:8px;cursor:pointer;border:1px solid var(--rule);font-size:14px;margin-left:8px">データを読み込む<input id="dataFile" type="file" accept=".json,application/json" hidden></label> <span id="dataName" class="note"></span></div>
-  <h1>箱詰めスキャン <small class="note" style="font-size:12px">版 12/14-20</small></h1>
+  <h1>箱詰めスキャン <small class="note" style="font-size:12px">版 12/14-21</small></h1>
   <div class="start">
     <form class="fcbar" id="poForm">
       <span class="note">ピッキングリスト左上のバーコード</span>
@@ -93,7 +98,7 @@ ul.lines li{display:flex;gap:10px;align-items:center;padding:10px 0;border-top:1
   <h2 id="pickTitle">商品</h2>
   <div class="prog" id="prog" hidden></div>
   <div class="bar" hidden><i id="barFill" style="width:0"></i></div>
-  <p class="note">商品を押す（またはバーコードを読む）→ 数量を確かめて「箱に入れる」。全部入れたら「② 送り状を読んで箱を確定」。</p>
+  
   <div id="pickBody" class="plist"></div>
 </section>
 
@@ -354,12 +359,21 @@ function render() {
   const boxes = S.boxes.filter(b => b.fc === fc).length;
   $('#prog').innerHTML = `<div><b>${got}/${need}</b>箱詰め済み</div><div><b>${need - got}</b>残り</div><div><b>${boxes}</b>確定した箱</div>`;
   $('#barFill').style.width = (need ? got / need * 100 : 0) + '%';
-  // 12/14 横森さん：進み具合の数字ではなく、商品を押して選べる一覧にする
+  // 12/14 横森さん：商品1種類ずつに「入れる／戻す／確定」
+  S.done ||= {};
   $('#pickBody').innerHTML = !rows.length ? '<p class="note">ピッキングリスト左上のバーコードを読むと、ここに商品が出ます。</p>' : rows.map(r => {
-    const g = c[r.po + '|' + r.jan] || 0, left = r.need - g;
-    const st = g > r.need ? `<span class="pst over">多い（${g}/${r.need}）</span>` : left <= 0 ? `<span class="pst done">✓ 入れ終わり</span>` : `<span class="pst">あと ${left} 個</span>`;
-    return `<button type="button" class="pitem ${left <= 0 ? 'fin' : ''}" data-put="${esc(r.po)}|${esc(r.jan)}">
-      <span class="pnm">${esc(r.name)}</span><span class="pjan">${esc(r.jan)}</span>${st}</button>`;
+    const k = r.po + '|' + r.jan, g = c[k] || 0, inBox = (cur.find(l => l.po === r.po && l.jan === r.jan) || {}).qty || 0;
+    const fixed = S.done[fc + '|' + k];
+    const st = fixed ? '<span class="pst done">✓ 確定</span>' : g > r.need ? `<span class="pst over">${g}個（多い）</span>` : `<span class="pst">${g} / ${r.need}個</span>`;
+    return `<div class="pitem ${fixed ? 'fin' : ''}">
+      <div class="phead"><span class="pnm">${esc(r.name)}</span><span class="pneed">${r.need}個</span></div>
+      <span class="pjan">${esc(r.jan)}</span>
+      <div class="pact">${st}
+        ${fixed ? `<button type="button" class="sm" data-act="unfix" data-k="${esc(k)}">確定を取消</button>` : `
+        <button type="button" class="pri" data-act="put" data-k="${esc(k)}" ${g >= r.need ? 'disabled' : ''}>入れる</button>
+        <button type="button" class="sec" data-act="back" data-k="${esc(k)}" ${inBox ? '' : 'disabled'}>戻す</button>
+        <button type="button" class="sec" data-act="fix" data-k="${esc(k)}" ${g >= r.need ? '' : 'disabled'}>確定</button>`}
+      </div></div>`;
   }).join('');
 
   const mine = S.boxes.filter(b => b.fc === fc);
@@ -649,7 +663,22 @@ onFile('#single', async f => {
   if (!c.length) { say('バーコードが読めませんでした。近づいて撮り直してください。', 'bad'); return; }
   verifyJan(c[0]);
 });
-$('#pickBody').addEventListener('click', e => { const b = e.target.closest('[data-put]'); if (!b) return; const [po, jan] = b.dataset.put.split('|'); putQty(po, jan); });
+$('#pickBody').addEventListener('click', e => {
+  const b = e.target.closest('button[data-act]'); if (!b || b.disabled) return;
+  const k = b.dataset.k, [po, jan] = k.split('|'), fc = S.fc, r = needs(fc).find(x => x.po === po && x.jan === jan); if (!r) return;
+  const cur = (S.open[fc] ||= []), line = cur.find(l => l.po === po && l.jan === jan);
+  S.done ||= {};
+  if (b.dataset.act === 'put') {           // 残りを全部この箱に入れる
+    const left = r.need - (packed(fc)[k] || 0); if (left <= 0) return;
+    if (line) line.qty += left; else cur.push({ po, jan, qty: left });
+    say(`${r.name} を ${left} 個入れました。`, 'good');
+  } else if (b.dataset.act === 'back') {   // この箱から出す
+    if (!line) return; S.open[fc] = cur.filter(l => l !== line); delete S.done[fc + '|' + k];
+    say(`${r.name} を箱から戻しました。`);
+  } else if (b.dataset.act === 'fix') { S.done[fc + '|' + k] = true; say(`${r.name} を確定しました。`, 'good'); }
+  else if (b.dataset.act === 'unfix') { delete S.done[fc + '|' + k]; say(`${r.name} の確定を取り消しました。`); }
+  save(); render();
+});
 onFile('#ship', onShip);
 $('#shipManual').addEventListener('click', shipByHand);
 $('#poLive').addEventListener('click', () => liveScan('ピッキングリスト左上のバーコード', ['Code39', 'Code128', 'QRCode'], t => {
