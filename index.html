@@ -39,14 +39,12 @@ header h1{font-size:clamp(26px,6vw,40px);flex:1 1 260px}
 </style>
 <header><div class="wrap">
   <div style="flex-basis:100%"><span class="tab">PO 箱詰め（試作）</span> <label class="btn" style="display:inline-flex;align-items:center;min-height:36px;padding:0 12px;border-radius:8px;cursor:pointer;border:1px solid var(--rule);font-size:14px;margin-left:8px">データを読み込む<input id="dataFile" type="file" accept=".json,application/json" hidden></label> <span id="dataName" class="note"></span></div>
-  <h1>箱詰めスキャン <small class="note" style="font-size:12px">版 12/14-11</small></h1>
+  <h1>箱詰めスキャン <small class="note" style="font-size:12px">版 12/14-12</small></h1>
   <div class="start">
     <form class="fcbar" id="poForm">
-      <label for="poIn" class="note">ピッキングリストのPO番号</label>
-      <input id="poIn" list="poList" autocomplete="off" autocapitalize="characters" placeholder="ここを押してハンディでスキャン（例 222CGH8S）"><datalist id="poList"></datalist>
-      <button class="sec" type="submit">開く</button>
-      <button class="pri" type="button" id="poLive">カメラで読む</button>
-      <label class="btn" style="display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:8px;cursor:pointer;border:1px solid var(--rule)">写真で読む<input id="poPhoto" type="file" accept="image/*" capture="environment" hidden></label>
+      <span class="note">ピッキングリスト左上のバーコード</span>
+      <input id="poIn" type="hidden"><datalist id="poList"></datalist>
+      <button class="pri" type="button" id="poLive" style="min-height:52px;font-size:17px;padding:0 20px">バーコードを読む</button>
       <button type="button" id="finish" style="margin-left:auto">作業を終える</button>
       <button type="button" id="allReset" style="color:#b00020;border-color:#b00020">オールリセット</button>
     </form>
@@ -312,12 +310,12 @@ function render() {
   const sel = S.pos.filter(x => fcs[fc].some(p => p.po === x)), others = fcs[fc].length - sel.length;
   $('#fcPos').innerHTML = sel.length
     ? `表示中の PO ` + sel.map(x => `<b>${esc(x)}</b> <button type="button" class="sm" data-delpo="${esc(x)}" aria-label="PO ${esc(x)} を取り消す" style="color:#b00020">×取消</button>`).join('　') + `（${sel.length}件）`
-      + ` <button type="button" class="sm" id="addPo">＋ POを追加</button>`
+      + ` <button type="button" class="sm" id="addPo">＋ 別のリストも追加</button>`
       + (others ? ` <button type="button" class="sm" id="allPo">同じ納品先のPOをすべて出す（ほか ${others} 件）</button>` : '')
     : S.all ? 'PO ' + fcs[fc].map(p => esc(p.po)).join('・') : 'まだ PO を読んでいません';
   document.querySelectorAll('[data-delpo]').forEach(b => b.onclick = () => delPo(b.dataset.delpo));
   const ap = $('#allPo'); if (ap) ap.onclick = () => { S.pos = []; S.all = true; addMode = false; save(); render(); say(''); };
-  const ad = $('#addPo'); if (ad) ad.onclick = () => { addMode = true; $('#poIn').value = ''; $('#poIn').focus(); say('追加する PO のバーコードを読んでください（カメラ・写真・入力どれでも）。', 'good'); };
+  const ad = $('#addPo'); if (ad) ad.onclick = () => { addMode = true; $('#poIn').value = ''; say('追加するピッキングリスト左上のバーコードを読んでください。', 'good'); $('#poLive').click(); };
   const sib = fcList.filter(f => f !== fc && f.slice(0, 3) === fc.slice(0, 3)).sort();
   $('#fcWarn').textContent = (S.pos.length || S.all) && sib.length ? `よく似た納品先があります（${sib.join('・')}）。箱に書くときは ${fc} を確かめてください。` : '';
   const nextNo = S.boxes.filter(b => b.fc === fc).length + 1;
@@ -337,7 +335,7 @@ function render() {
   const boxes = S.boxes.filter(b => b.fc === fc).length;
   $('#prog').innerHTML = `<div><b>${got}/${need}</b>箱詰め済み</div><div><b>${need - got}</b>残り</div><div><b>${boxes}</b>確定した箱</div>`;
   $('#barFill').style.width = (need ? got / need * 100 : 0) + '%';
-  $('#pickBody').innerHTML = !rows.length ? '<tr><td colspan="4" class="note">ピッキングリストのPOバーコードを読むと、ここに商品が出ます。</td></tr>' : rows.map(r => {
+  $('#pickBody').innerHTML = !rows.length ? '<tr><td colspan="4" class="note">ピッキングリスト左上のバーコードを読むと、ここに商品が出ます。</td></tr>' : rows.map(r => {
     const g = c[r.po + '|' + r.jan] || 0;
     const cls = g > r.need ? 'over' : g === r.need ? 'full' : '';
     const v = S.ver[fc + '|' + r.jan] ? '<span class="vf">✓ 照合済</span>' : '<span class="nv">未照合</span>';
@@ -517,10 +515,10 @@ function afterClose(fc, no, ship) {
   $('#dlgBody').innerHTML = howTo + (left > 0
     ? `<p>表示中のPOにまだ <b>${left} 点</b> 残っています。続けて次の箱（${fc}-${no + 1}）に詰めますか？</p>`
     : `<p>表示中のPOは<b>すべて箱詰めが終わりました</b>。</p>
-       <p>・まだピッキングリストが残っている → 「次のPOを読む」<br>・もうピッキングリストが無い → 「作業を終える」</p>`);
-  const nextPo = () => { S.pos = []; S.all = false; addMode = false; save(); render(); say('次のPOのバーコードを読んでください。', 'good'); $('#poIn').focus(); };
+       <p>・まだピッキングリストが残っている → 「次のリストを読む」<br>・もうピッキングリストが無い → 「作業を終える」</p>`);
+  const nextPo = () => { S.pos = []; S.all = false; addMode = false; save(); render(); say('次のピッキングリスト左上のバーコードを読んでください。', 'good'); $('#poIn').focus(); };
   const sameBox = () => { say(`次の箱 ${fc}-${no + 1} に商品を入れてください。`, 'good'); };
-  openDlg(left > 0 ? [['新しいPOを読む', 'sec', nextPo], ['続けて次の箱を詰める', 'pri', sameBox]] : [['作業を終える', 'sec', finishWork], ['次のPOを読む', 'pri', nextPo]]);
+  openDlg(left > 0 ? [['新しいリストを読む', 'sec', nextPo], ['続けて次の箱を詰める', 'pri', sameBox]] : [['作業を終える', 'sec', finishWork], ['次のリストを読む', 'pri', nextPo]]);
 }
 // 12/14：「終わったけどどうすれば？」とならないよう、終わりの画面を出す
 function finishWork() {
@@ -531,7 +529,7 @@ function finishWork() {
   say('お疲れさまでした。今日の箱詰めは終わりです。', 'good');
   $('#dlgTitle').textContent = 'お疲れさまでした';
   $('#dlgBody').innerHTML = `<p>今日確定した箱：<b>${mine.length} 箱</b>（PO ${pos.length} 件）</p>
-    <p>・箱は送り状を貼って、いつもの出荷場所へ置いてください。<br>・この画面は閉じて大丈夫です（記録はこの端末に残っています）。<br>・次に使うときは、ピッキングリストのPOバーコードを読むところから始めます。</p>`;
+    <p>・箱は送り状を貼って、いつもの出荷場所へ置いてください。<br>・この画面は閉じて大丈夫です（記録はこの端末に残っています）。<br>・次に使うときは、ピッキングリスト左上のバーコードを読むところから始めます。</p>`;
   openDlg([['閉じる', 'pri']]);
 }
 async function onShip(file) {
@@ -633,9 +631,8 @@ onFile('#single', async f => {
 });
 $('#pickBody').addEventListener('click', e => { const b = e.target.closest('button[data-put]'); if (!b) return; const [po, jan] = b.dataset.put.split('|'); putQty(po, jan); });
 onFile('#ship', onShip);
-onFile('#poPhoto', onPo);
 $('#shipManual').addEventListener('click', shipByHand);
-$('#poLive').addEventListener('click', () => liveScan('ピッキングリストの上のバーコード', ['Code39', 'Code128', 'QRCode'], t => {
+$('#poLive').addEventListener('click', () => liveScan('ピッキングリスト左上のバーコード', ['Code39', 'Code128', 'QRCode'], t => {
   const hit = DATA.find(p => t.toUpperCase().includes(p.po) || (p.slip && String(+t.replace(/\D/g, '') || '') === p.slip));
   if (hit) { openPo(hit); return false; }
   say(`読めたバーコード：${t}。このPOはアプリに入っていません。`, 'bad'); return true;
@@ -693,7 +690,7 @@ $('#copyCsv').addEventListener('click', async () => {
 function allReset() {
   $('#dlgTitle').textContent = 'オールリセットしますか？';
   $('#dlgBody').innerHTML = '<p>読んだPO・作業中の箱・確定した箱・照合の記録がすべて消えます。元に戻せません。<br>（POのデータそのものは残るので、すぐ次のPOを読めます）</p>';
-  openDlg([['やめる', ''], ['すべて消す', 'pri', () => { S = { fc: S.fc, open: {}, boxes: [], ver: {}, pos: [], all: false }; addMode = false; save(); render(); say('リセットしました。最初のPOのバーコードを読んでください。', 'good'); $('#poIn').focus(); }]]);
+  openDlg([['やめる', ''], ['すべて消す', 'pri', () => { S = { fc: S.fc, open: {}, boxes: [], ver: {}, pos: [], all: false }; addMode = false; save(); render(); say('リセットしました。ピッキングリスト左上のバーコードを読んでください。', 'good'); $('#poIn').focus(); }]]);
 }
 $('#reset').addEventListener('click', allReset);
 $('#allReset').addEventListener('click', allReset);
