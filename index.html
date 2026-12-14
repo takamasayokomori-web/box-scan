@@ -69,7 +69,7 @@ button:disabled{opacity:.4}
 </style>
 <header><div class="wrap">
   <div style="flex-basis:100%"><span class="tab">PO 箱詰め（試作）</span> <label class="btn" style="display:inline-flex;align-items:center;min-height:36px;padding:0 12px;border-radius:8px;cursor:pointer;border:1px solid var(--rule);font-size:14px;margin-left:8px">データを読み込む<input id="dataFile" type="file" accept=".json,application/json" hidden></label> <span id="dataName" class="note"></span></div>
-  <p class="note" style="margin:0;width:100%">版 12/14-45</p>
+  <p class="note" style="margin:0;width:100%">版 12/14-46</p>
   <div class="start" hidden>
     <form class="fcbar" id="poForm">
       <input id="poIn" type="hidden"><datalist id="poList"></datalist>
@@ -158,6 +158,13 @@ ul.lines li{display:flex;gap:10px;align-items:center;padding:10px 0;border-top:1
 .pick h2,.done h2{font-size:24px;margin:0 0 6px}
 .flow h2{font-size:24px;margin:18px 0 6px}
 .flow .blk{padding-bottom:6px}
+.flow details.fold > summary{list-style:none;cursor:pointer;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:10px 0;min-height:52px}
+.flow details.fold > summary::-webkit-details-marker{display:none}
+.flow details.fold .blkno{margin-top:0}
+.flow .fsum{font-size:15px}
+.flow .fopen{margin-left:auto;font-size:14px;font-weight:700;color:var(--sl);white-space:nowrap}
+.flow .fopen::after{content:"▼ 開く"}
+.flow details.fold[open] .fopen::after{content:"▲ たたむ"}
 .flow .blk + .blk{border-top:4px solid var(--ink);margin-top:14px;padding-top:4px}
 .flow .blkno{display:inline-block;margin-top:10px;font-size:13px;font-weight:700;color:#fff;background:var(--ink);border-radius:6px;padding:2px 10px}
 .flow .bigbtn{width:100%;min-height:60px;border-radius:10px;font-size:17px;margin:4px 0 6px}
@@ -286,6 +293,7 @@ try { const v = JSON.parse(localStorage.getItem(KEY) || 'null'); if (v && v.boxe
 S.ver ||= {};
 if (!Array.isArray(S.pos)) S.pos = S.po ? [S.po] : [];
 let addMode = false;
+const openBlk = new Set();  // 折りたたみを開いている注文番号
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 
 // FC一覧
@@ -455,17 +463,22 @@ function render() {
       <h2>商品</h2>${prodTop()}<p class="note">注文IDを読むと、ここに商品が出ます。</p>${packBox()}</div>`;
   } else {
     html = sel.map((x, i) => {
-      const last = i === sel.length - 1;
-      return `<div class="blk">${sel.length > 1 || addMode ? `<span class="blkno">同梱 ${i + 1} 件目</span>` : ''}
-        <h2>注文ID</h2>${readTbl(x)}
-        <h2>商品</h2>${last && !addMode ? prodTop() : ''}<div class="plist">${rows.filter(r => r.po === x).map(itemHtml).join('')}</div>
-        ${last && !addMode ? packBox() : `<h2>梱包</h2><div class="joined">↓ 下の注文IDと同じ箱に入れます（同梱）</div>`}</div>`;
+      const last = i === sel.length - 1, active = last && !addMode;
+      const body = `<h2>注文ID</h2>${readTbl(x)}
+        <h2>商品</h2>${active ? prodTop() : ''}<div class="plist">${rows.filter(r => r.po === x).map(itemHtml).join('')}</div>
+        ${active ? packBox() : `<h2>梱包</h2><div class="joined">↓ 下の注文IDと同じ箱に入れます（同梱）</div>`}`;
+      if (active) return `<div class="blk">${sel.length > 1 ? `<span class="blkno">同梱 ${i + 1} 件目</span>` : ''}${body}</div>`;
+      // 12/14 横森さん：作業が済んだ上の注文IDは折りたたむ（押すと開く）
+      const pts = cur.filter(l => l.po === x).reduce((t, l) => t + l.qty, 0);
+      return `<details class="blk fold" data-po="${esc(x)}" ${openBlk.has(x) ? 'open' : ''}><summary><span class="blkno">同梱 ${i + 1} 件目</span>
+          <span class="fsum">注文番号 <b>${esc(x)}</b>　${pts} 点</span><span class="fopen"></span></summary>${body}</details>`;
     }).join('');
     if (addMode) html += `<div class="blk" id="pendBlk"><span class="blkno">同梱 ${sel.length + 1} 件目</span>
         <h2>注文ID</h2>${scanPo(true)}<button type="button" class="sec" data-do="cancelAdd" style="width:100%;min-height:44px;border-radius:10px">同梱追加をやめる</button>
         <h2>商品</h2><p class="note">注文IDを読むと、ここに商品が出ます。</p><h2>梱包</h2><p class="note">商品を入れたあとに出ます。</p></div>`;
   }
   $('#flow').innerHTML = html;
+  document.querySelectorAll('#flow details.fold').forEach(d => d.addEventListener('toggle', () => { d.open ? openBlk.add(d.dataset.po) : openBlk.delete(d.dataset.po); }));
   document.querySelectorAll('#flow [data-delpo]').forEach(b => b.onclick = () => delPo(b.dataset.delpo));
 
   const mine = S.boxes.filter(b => b.fc === fc);
