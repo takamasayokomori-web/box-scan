@@ -39,7 +39,7 @@ header h1{font-size:clamp(26px,6vw,40px);flex:1 1 260px}
 </style>
 <header><div class="wrap">
   <div style="flex-basis:100%"><span class="tab">PO 箱詰め（試作）</span> <label class="btn" style="display:inline-flex;align-items:center;min-height:36px;padding:0 12px;border-radius:8px;cursor:pointer;border:1px solid var(--rule);font-size:14px;margin-left:8px">データを読み込む<input id="dataFile" type="file" accept=".json,application/json" hidden></label> <span id="dataName" class="note"></span></div>
-  <h1>箱詰めスキャン <small class="note" style="font-size:12px">版 12/14-12</small></h1>
+  <h1>箱詰めスキャン <small class="note" style="font-size:12px">版 12/14-13</small></h1>
   <div class="start">
     <form class="fcbar" id="poForm">
       <span class="note">ピッキングリスト左上のバーコード</span>
@@ -50,7 +50,7 @@ header h1{font-size:clamp(26px,6vw,40px);flex:1 1 260px}
     </form>
     <div class="fcnow"><span class="note">納品先</span><b id="fcBig"></b><span id="fcPos" class="note"></span></div>
     <div id="fcWarn" class="warn"></div>
-    <details class="note"><summary>納品先を一覧から選ぶ</summary><select id="fc" aria-label="納品先（FC）" style="margin-top:6px"></select></details>
+    <details class="note" hidden><summary>納品先を一覧から選ぶ</summary><select id="fc" aria-label="納品先（FC）" style="margin-top:6px"></select></details>
   </div>
 </div></header>
 
@@ -81,9 +81,8 @@ ul.lines li{display:flex;gap:10px;align-items:center;padding:10px 0;border-top:1
   <h2 id="pickTitle">ピッキングリスト</h2>
   <div class="prog" id="prog"></div>
   <div class="bar"><i id="barFill" style="width:0"></i></div>
-  <p class="note">行の「入れる」で数量を入れます。商品を1点カメラで読むと「照合済」になり、そのまま数量の入力に進みます。</p>
+  <p class="note">「① 商品のバーコードを読む」→ 数量を確かめて「箱に入れる」。全部入れたら「② 送り状を読んで箱を確定」。</p>
   <table><thead><tr><th>商品</th><th style="text-align:end">必要</th><th style="text-align:end">箱詰め</th><th></th></tr></thead><tbody id="pickBody"></tbody></table>
-  <p class="note">データは「データを読み込む」で入れます。この端末の中だけに保存し、どこにも送りません。</p>
 </section>
 
 <section aria-labelledby="curTitle">
@@ -93,19 +92,19 @@ ul.lines li{display:flex;gap:10px;align-items:center;padding:10px 0;border-top:1
       <span id="curInfo" class="note"></span>
     </div>
     <div class="acts">
-      <label class="pri">写真でまとめて読む<input id="multi" type="file" accept="image/*" capture="environment" hidden></label>
-      <label class="sec">写真で1点照合<input id="single" type="file" accept="image/*" capture="environment" hidden></label>
-      <button type="button" class="pri" id="prodLive" style="grid-column:1/-1;min-height:64px;border-radius:10px">カメラで商品を1点読んで照合</button>
+      <label class="pri" hidden>写真でまとめて読む<input id="multi" type="file" accept="image/*" capture="environment" hidden></label>
+      <label class="sec" hidden>写真で1点照合<input id="single" type="file" accept="image/*" capture="environment" hidden></label>
+      <button type="button" class="pri" id="prodLive" style="grid-column:1/-1;min-height:64px;border-radius:10px;font-size:18px">① 商品のバーコードを読む</button>
     </div>
-    <form class="manual" id="manualForm">
+    <form class="manual" id="manualForm" hidden>
       <input id="manual" inputmode="numeric" autocomplete="off" placeholder="JANで照合（スキャナー可）" aria-label="JANを入力">
       <button class="sec" type="submit">追加</button>
     </form>
     <div id="status" role="status" aria-live="polite"></div>
     <ul class="lines" id="curLines"></ul>
-    <button id="shipLive" type="button" class="pri close" style="width:100%;min-height:64px;border-radius:10px">送り状を読んで箱を確定（カメラ・赤い線）</button>
-    <label class="btn sec" style="display:flex;align-items:center;justify-content:center;border-radius:8px;cursor:pointer;width:100%;margin-top:8px;min-height:44px;border:1px solid var(--rule)">写真で送り状を読む<input id="ship" type="file" accept="image/*" capture="environment" hidden></label>
-    <button id="shipManual" type="button" style="width:100%;margin-top:8px">送り状番号を手で入れて確定</button>
+    <button id="shipLive" type="button" class="pri close" style="width:100%;min-height:64px;border-radius:10px">② 送り状を読んで箱を確定</button>
+    <label class="btn sec" hidden style="display:flex;align-items:center;justify-content:center;border-radius:8px;cursor:pointer;width:100%;margin-top:8px;min-height:44px;border:1px solid var(--rule)">写真で送り状を読む<input id="ship" type="file" accept="image/*" capture="environment" hidden></label>
+    <button id="shipManual" type="button" hidden style="width:100%;margin-top:8px">送り状番号を手で入れて確定</button>
   </div>
 </section>
 
@@ -144,7 +143,7 @@ textarea{width:100%;min-height:120px;font:13px/1.4 ui-monospace,monospace;border
   <div class="cards" id="cards"></div>
   <div class="out">
     <button class="sec" id="copyCsv" type="button">箱ごとの中身をCSVでコピー</button>
-    <button id="reset" type="button">この端末の記録をすべて消す</button>
+    <button id="reset" type="button" hidden>この端末の記録をすべて消す</button>
   </div>
   <textarea id="csv" readonly aria-label="CSV" hidden></textarea>
 </section>
@@ -162,6 +161,7 @@ dialog::backdrop{background:rgb(0 0 0/.45)}
 <style>
 #live{position:fixed;inset:0;z-index:30;background:#000;color:#fff;display:flex;flex-direction:column}
 #live[hidden]{display:none}
+[hidden]{display:none!important}
 .lv-top{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;padding-top:max(10px,env(safe-area-inset-top))}
 .lv-top b{font-size:18px}.lv-top button{background:#fff;color:#000;border:0}
 .lv-wrap{position:relative;flex:1;overflow:hidden}
@@ -309,9 +309,9 @@ function render() {
   $('#fcBig').textContent = (S.pos.length || S.all) ? fc : '–';
   const sel = S.pos.filter(x => fcs[fc].some(p => p.po === x)), others = fcs[fc].length - sel.length;
   $('#fcPos').innerHTML = sel.length
-    ? `表示中の PO ` + sel.map(x => `<b>${esc(x)}</b> <button type="button" class="sm" data-delpo="${esc(x)}" aria-label="PO ${esc(x)} を取り消す" style="color:#b00020">×取消</button>`).join('　') + `（${sel.length}件）`
+    ? `読んだリスト ` + sel.map(x => `<b>${esc(x)}</b> <button type="button" class="sm" data-delpo="${esc(x)}" aria-label="${esc(x)} を取り消す" style="color:#b00020">×取消</button>`).join('　') + `（${sel.length}件）`
       + ` <button type="button" class="sm" id="addPo">＋ 別のリストも追加</button>`
-      + (others ? ` <button type="button" class="sm" id="allPo">同じ納品先のPOをすべて出す（ほか ${others} 件）</button>` : '')
+
     : S.all ? 'PO ' + fcs[fc].map(p => esc(p.po)).join('・') : 'まだバーコードを読んでいません';
   document.querySelectorAll('[data-delpo]').forEach(b => b.onclick = () => delPo(b.dataset.delpo));
   const ap = $('#allPo'); if (ap) ap.onclick = () => { S.pos = []; S.all = true; addMode = false; save(); render(); say(''); };
@@ -328,7 +328,7 @@ function render() {
       <span class="q">${l.qty}</span>
       <button type="button" class="sm" data-a="plus" data-i="${i}" aria-label="1個増やす">＋</button>
       <button type="button" class="sm del" data-a="del" data-i="${i}" aria-label="この行を消す">消す</button></li>`).join('')
-    : '<li class="empty">まだ何も入っていません。上のピッキングリストの「入れる」で数量を入れてください。</li>';
+    : '<li class="empty">まだ何も入っていません。「① 商品のバーコードを読む」から始めてください。</li>';
 
   const c = packed(fc), rows = needs(fc);
   const need = rows.reduce((s, r) => s + r.need, 0), got = rows.reduce((s, r) => s + Math.min(r.need, c[r.po + '|' + r.jan] || 0), 0);
@@ -637,7 +637,7 @@ $('#poLive').addEventListener('click', () => liveScan('ピッキングリスト�
   if (hit) { openPo(hit); return false; }
   say(`読めたバーコード：${t}。このPOはアプリに入っていません。`, 'bad'); return true;
 }, true));
-$('#prodLive').addEventListener('click', () => liveScan(`商品を1点読んで照合（${S.fc}）`, PRODUCT, t => {
+$('#prodLive').addEventListener('click', () => liveScan(`商品のバーコード（${S.fc}）`, PRODUCT, t => {
   if (!/^\d{8,14}$/.test(t)) return true;
   const slips = new Set(DATA.map(p => p.slip).filter(Boolean));
   if (slips.has(String(+t))) return true;
