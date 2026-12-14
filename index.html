@@ -57,6 +57,8 @@ header h1{font-size:clamp(26px,6vw,40px);flex:1 1 260px}
 .pitem .pst{margin-right:auto;font-weight:700;font-size:15px;white-space:nowrap}
 .pitem .pst.done{color:var(--ok)}.pitem .pst.over{color:var(--red)}
 .pitem.fin{opacity:.55}
+button.okb{border:2px solid var(--ok);color:var(--ok);font-weight:700}
+button:disabled{opacity:.4}
 .pitem.lock{opacity:.6;border-style:dashed}.pitem.lock .pst{font-size:14px;font-weight:600;color:var(--mut);white-space:normal}
 .pitem.open{border:2px solid var(--ok)}
 .pitem.hit{box-shadow:0 0 0 4px var(--ok)}
@@ -65,7 +67,7 @@ header h1{font-size:clamp(26px,6vw,40px);flex:1 1 260px}
 </style>
 <header><div class="wrap">
   <div style="flex-basis:100%"><span class="tab">PO 箱詰め（試作）</span> <label class="btn" style="display:inline-flex;align-items:center;min-height:36px;padding:0 12px;border-radius:8px;cursor:pointer;border:1px solid var(--rule);font-size:14px;margin-left:8px">データを読み込む<input id="dataFile" type="file" accept=".json,application/json" hidden></label> <span id="dataName" class="note"></span></div>
-  <h1 style="font-size:24px;margin:0 0 6px;flex:none;width:100%">注文ID <small class="note" style="font-size:12px;font-family:Inter,sans-serif">版 12/14-34</small></h1>
+  <h1 style="font-size:24px;margin:0 0 6px;flex:none;width:100%">注文ID <small class="note" style="font-size:12px;font-family:Inter,sans-serif">版 12/14-35</small></h1>
   <div class="start">
     <form class="fcbar" id="poForm">
       <input id="poIn" type="hidden"><datalist id="poList"></datalist>
@@ -117,12 +119,15 @@ ul.lines li{display:flex;gap:10px;align-items:center;padding:10px 0;border-top:1
 <section aria-labelledby="curTitle">
   <div class="box">
     <div class="boxhead">
-      <h2 id="curTitle" class="shipno">送り状 –</h2>
+      <h2 id="curTitle" class="shipno">梱包・送り状</h2>
       <span id="curInfo" class="note"></span>
     </div>
     <div class="acts">
       <label class="pri" hidden>写真でまとめて読む<input id="multi" type="file" accept="image/*" capture="environment" hidden></label>
       <label class="sec" hidden>写真で1点照合<input id="single" type="file" accept="image/*" capture="environment" hidden></label>
+      <button id="addPo2" type="button" class="sec" style="grid-column:1/-1;min-height:52px;border-radius:10px;font-size:16px">この箱に別の注文IDも入れる</button>
+      <button id="packOk" type="button" class="sec" style="grid-column:1/-1;min-height:56px;border-radius:10px;font-size:17px">梱包を確定</button>
+      <p id="packState" class="note" style="grid-column:1/-1;margin:0"></p>
       <button id="shipLive" type="button" class="pri" style="grid-column:1/-1;min-height:64px;border-radius:10px;font-size:18px">送り状のバーコードを読む</button>
     </div>
     <form class="manual" id="manualForm" hidden>
@@ -360,6 +365,13 @@ function render() {
   $('#curTitle').textContent = '送り状';
   const n = cur.reduce((s, l) => s + l.qty, 0);
   $('#curInfo').textContent = n ? `${n} 点` : 'まだ何も入っていません';
+  const packed_ = packOk(fc);
+  $('#packOk').textContent = packed_ ? '✓ 梱包確定済み（押すと取消）' : '梱包を確定';
+  $('#packOk').className = packed_ ? 'sec okb' : 'sec';
+  $('#packOk').disabled = !n;
+  $('#addPo2').disabled = !(S.pos.length || S.all) || packed_;
+  $('#shipLive').disabled = !packed_;
+  $('#packState').textContent = !n ? '' : packed_ ? '梱包を確定しました。最後に送り状のバーコードを読んでください。' : '箱に入れ終わったら「梱包を確定」→ 送り状のバーコード の順です。';
   $('#curLines').innerHTML = cur.length ? cur.map((l, i) => `<li>
       <div class="nm"><b>${esc(nameOf(l.jan) || l.jan)}</b><span>${esc(l.jan)} ／ PO ${esc(l.po)}</span></div>
       <button type="button" class="sm" data-a="minus" data-i="${i}" aria-label="1個減らす">−</button>
@@ -536,7 +548,10 @@ function normShip(t) {
   if (slips.has(String(+d))) return null;          // ピッキングリストの注文ID
   return d;
 }
+function packSig(fc) { return JSON.stringify((S.open[fc] || []).map(l => [l.po, l.jan, l.qty]).sort()); }
+function packOk(fc) { return !!(S.pack && S.pack[fc] && (S.open[fc] || []).length && S.pack[fc] === packSig(fc)); }
 function closeBox(ship) {
+  if (!packOk(S.fc)) { say('先に「梱包を確定」を押してください。', 'bad'); return; }
   const fc = S.fc, cur = S.open[fc] || [];
   if (!cur.length) { say('箱が空です。先に商品を入れてください。', 'bad'); return; }
   if (S.boxes.some(b => b.ship === ship)) { say('この送り状はもう使われています。別の送り状を使ってください。', 'bad'); return; }
@@ -549,7 +564,7 @@ function closeBox(ship) {
     <ul style="margin:6px 0 0;padding-left:18px">${cur.map(l => `<li>${esc(nameOf(l.jan) || l.jan)} × ${l.qty}</li>`).join('')}</ul>`;
   openDlg([['やめる', '', () => say('確定をやめました。', 'bad')], ['確定する', 'pri', () => {
     S.boxes.push({ fc, no, ship, lines: cur, at: new Date().toLocaleString('ja-JP') });
-    S.open[fc] = [];
+    S.open[fc] = []; if (S.pack) delete S.pack[fc];
     save(); render(); afterClose(fc, no, ship);
   }]]);
 }
@@ -733,6 +748,17 @@ $('#prodLive').addEventListener('click', () => liveScan(`商品のバーコー�
   if (needs(S.fc).some(x => x.jan === t)) { setTimeout(() => verifyJan(t), 50); return false; }
   say(`${t} はこの納品先の発注にありません（違う商品の可能性）`, 'bad'); return true;
 }, true));
+$('#packOk').addEventListener('click', () => {
+  const fc = S.fc; S.pack ||= {};
+  if (packOk(fc)) { delete S.pack[fc]; save(); render(); say('梱包の確定を取り消しました。'); return; }
+  const cur = S.open[fc] || []; if (!cur.length) { say('箱が空です。', 'bad'); return; }
+  const n = cur.reduce((t, l) => t + l.qty, 0);
+  $('#dlgTitle').textContent = `この中身で梱包を確定しますか？（${n} 点）`;
+  $('#dlgBody').innerHTML = `<p class="note">注文番号 ${esc([...new Set(cur.map(l => l.po))].join('・'))}</p>
+    <ul style="margin:6px 0 0;padding-left:18px">${cur.map(l => `<li>${esc(nameOf(l.jan) || l.jan)} × ${l.qty}</li>`).join('')}</ul>`;
+  openDlg([['やめる', ''], ['梱包を確定', 'pri', () => { S.pack[fc] = packSig(fc); save(); render(); say('梱包を確定しました。送り状のバーコードを読んでください。', 'good'); }]]);
+});
+$('#addPo2').addEventListener('click', () => { addMode = true; $('#poIn').value = ''; say('この箱に入れる別のピッキングリストの左上のバーコードを読んでください（同じ納品先のものだけ）。', 'good'); $('#poLive').click(); });
 $('#shipLive').addEventListener('click', () => liveScan('送り状のバーコード', SHIPF, t => {
   const n = normShip(t); if (!n) { say('これは送り状ではありません（ピッキングリストのバーコードなど）。送り状のバーコードに合わせてください。', 'bad'); return true; }
   closeBox(n); return false;
