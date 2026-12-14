@@ -40,7 +40,7 @@ header h1{font-size:clamp(26px,6vw,40px);flex:1 1 260px}
 .readlist td{font:700 clamp(17px,4.8vw,22px) Inter,sans-serif;padding:3px 4px 3px 0;white-space:nowrap}
 .readlist td[rowspan]{width:4.6em;text-align:right}
 .plist{display:grid;gap:8px;margin-top:8px}
-.pitem{padding:12px 14px;border-radius:10px;border:1px solid var(--rule);background:var(--pan);color:var(--ink)}
+.pitem{padding:12px 14px;border-radius:10px;border:1px solid var(--rule);background:var(--bg);color:var(--ink)}
 .pitem .phead{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
 .pitem .pnm{font-weight:700;font-size:16px;line-height:1.35}
 .pitem .pneed{font:800 22px Inter,sans-serif;white-space:nowrap}
@@ -69,7 +69,7 @@ button:disabled{opacity:.4}
 </style>
 <header><div class="wrap">
   <div style="flex-basis:100%"><span class="tab">PO 箱詰め（試作）</span> <label class="btn" style="display:inline-flex;align-items:center;min-height:36px;padding:0 12px;border-radius:8px;cursor:pointer;border:1px solid var(--rule);font-size:14px;margin-left:8px">データを読み込む<input id="dataFile" type="file" accept=".json,application/json" hidden></label> <span id="dataName" class="note"></span></div>
-  <h1 style="font-size:24px;margin:0 0 6px;flex:none;width:100%">注文ID <small class="note" style="font-size:12px;font-family:Inter,sans-serif">版 12/14-43</small></h1>
+  <h1 style="font-size:24px;margin:0 0 6px;flex:none;width:100%">注文ID <small class="note" style="font-size:12px;font-family:Inter,sans-serif">版 12/14-44</small></h1>
   <div class="start">
     <form class="fcbar" id="poForm">
       <input id="poIn" type="hidden"><datalist id="poList"></datalist>
@@ -384,11 +384,14 @@ function render() {
   $('#poLive').className = hasList ? 'sec' : 'pri';
   $('#prodLive').className = hasList && !n ? 'pri' : 'sec';
   $('#prodLive').disabled = !hasList;
-  $('#packOk').className = packed_ ? 'sec okb' : n ? 'pri' : 'sec';
-  $('#packOk').disabled = !n;
-  $('#addPo2').disabled = !(S.pos.length || S.all) || packed_;
+  // 12/14 横森さん：箱に入れた商品は全部「確定」してから 同梱追加・梱包完了
+  S.done ||= {};
+  const unfixed = cur.filter(l => !S.done[fc + '|' + l.po + '|' + l.jan]).length;
+  $('#packOk').className = packed_ ? 'sec okb' : n && !unfixed ? 'pri' : 'sec';
+  $('#packOk').disabled = !n || !!unfixed;
+  $('#addPo2').disabled = !(S.pos.length || S.all) || packed_ || !!unfixed;
   $('#shipLive').disabled = !packed_;
-  $('#packState').textContent = !n ? '' : packed_ ? '梱包完了。次は下の「送り状」へ。' : '入れ終わったら「梱包完了」→ 送り状のバーコード。別のリストも同じ箱に入れるときは「同梱追加」。';
+  $('#packState').textContent = !n ? '' : packed_ ? '梱包完了。次は下の「送り状」へ。' : unfixed ? `上の商品で「確定」を押していないものが ${unfixed} 件あります。` : '入れ終わったら「梱包完了」→ 送り状のバーコード。別のリストも同じ箱に入れるときは「同梱追加」。';
   $('#curLines').innerHTML = cur.length ? cur.map((l, i) => `<li>
       <div class="nm"><b>${esc(nameOf(l.jan) || l.jan)}</b><span>${esc(l.jan)} ／ PO ${esc(l.po)}</span></div>
       <button type="button" class="sm" data-a="minus" data-i="${i}" aria-label="1個減らす">−</button>
@@ -423,7 +426,7 @@ function render() {
         </span>
         <button type="button" class="sec" data-act="all" data-k="${esc(k)}" ${g >= r.need ? 'disabled' : ''}>全部</button>
         <button type="button" class="sec" data-act="num" data-k="${esc(k)}">数を入力</button>
-        <button type="button" class="pri" data-act="fix" data-k="${esc(k)}" ${g === r.need ? '' : 'disabled'}>確定</button>`}
+        <button type="button" class="pri" data-act="fix" data-k="${esc(k)}" ${inBox > 0 ? '' : 'disabled'}>確定</button>`}
       </div></div>`;
   }).join('');
 
