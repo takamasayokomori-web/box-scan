@@ -62,7 +62,7 @@ header h1{font-size:clamp(26px,6vw,40px);flex:1 1 260px}
 </style>
 <header><div class="wrap">
   <div style="flex-basis:100%"><span class="tab">PO 箱詰め（試作）</span> <label class="btn" style="display:inline-flex;align-items:center;min-height:36px;padding:0 12px;border-radius:8px;cursor:pointer;border:1px solid var(--rule);font-size:14px;margin-left:8px">データを読み込む<input id="dataFile" type="file" accept=".json,application/json" hidden></label> <span id="dataName" class="note"></span></div>
-  <h1>箱詰めスキャン <small class="note" style="font-size:12px">版 12/14-24</small></h1>
+  <h1>箱詰めスキャン <small class="note" style="font-size:12px">版 12/14-25</small></h1>
   <div class="start">
     <form class="fcbar" id="poForm">
       <span class="note">ピッキングリスト左上のバーコード</span>
@@ -696,14 +696,15 @@ $('#pickBody').addEventListener('click', e => {
   else if (b.dataset.act === 'num') {
     const other = total() - inBox;
     $('#dlgTitle').textContent = r.name;
-    $('#dlgBody').innerHTML = `<p class="note">必要な数 ${r.need}個</p><label style="font-size:15px">入れた数<input type="number" id="qtyIn" inputmode="numeric" min="0" value="${total()}" style="width:100%;font-size:28px;padding:10px;margin-top:6px"></label>`;
+    $('#dlgBody').innerHTML = `<p class="note">必要な数 ${r.need}個</p><label style="font-size:15px">入れた数<select id="qtyIn" style="display:block;width:100%;font-size:28px;padding:8px;margin-top:6px;min-height:56px">${
+      Array.from({ length: Math.max(r.need, total()) - other + 1 }, (_, i) => i + other).map(n => `<option value="${n}" ${n === total() ? 'selected' : ''}>${n} 個</option>`).join('')}</select></label>`;
     openDlg([['やめる', ''], ['決定', 'pri', () => {
       const v = Math.max(0, Math.floor(+$('#qtyIn').value || 0));
       if (v < other) { say(`ほかの箱に ${other}個 入っているので、${other}個 より少なくはできません。`, 'bad'); return; }
       setBox(v - other); delete S.done[fc + '|' + k];
       save(); render(); say(`${r.name} を ${v}個 にしました。` + (v > r.need ? `（必要な数 ${r.need}個 より多い）` : ''), v > r.need ? 'bad' : 'good');
     }]]);
-    setTimeout(() => { const i = $('#qtyIn'); if (i) { i.focus(); i.select(); } }, 50);
+    setTimeout(() => { const i = $('#qtyIn'); if (i) i.focus(); }, 50);
     return;
   }
   else if (b.dataset.act === 'fix') { S.done[fc + '|' + k] = true; say(`${r.name} を確定しました。`, 'good'); }
