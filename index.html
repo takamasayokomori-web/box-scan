@@ -39,7 +39,7 @@ header h1{font-size:clamp(26px,6vw,40px);flex:1 1 260px}
 </style>
 <header><div class="wrap">
   <div style="flex-basis:100%"><span class="tab">PO 箱詰め（試作）</span> <label class="btn" style="display:inline-flex;align-items:center;min-height:36px;padding:0 12px;border-radius:8px;cursor:pointer;border:1px solid var(--rule);font-size:14px;margin-left:8px">データを読み込む<input id="dataFile" type="file" accept=".json,application/json" hidden></label> <span id="dataName" class="note"></span></div>
-  <h1>箱詰めスキャン <small class="note" style="font-size:12px">版 12/14-7</small></h1>
+  <h1>箱詰めスキャン <small class="note" style="font-size:12px">版 12/14-8</small></h1>
   <div class="start">
     <form class="fcbar" id="poForm">
       <label for="poIn" class="note">ピッキングリストのPO番号</label>
@@ -488,11 +488,30 @@ function closeBox(ship) {
   const fc = S.fc, cur = S.open[fc] || [];
   if (!cur.length) { say('箱が空です。先に商品を入れてください。', 'bad'); return; }
   if (S.boxes.some(b => b.ship === ship)) { say('この送り状はもう使われています。別の送り状を使ってください。', 'bad'); return; }
-  if (!yamatoOk(ship) && !confirm(`${ship} はヤマトの送り状番号の形（12桁・最後の1桁の検査）に合いません。このまま箱を確定しますか？`)) { say('箱の確定をやめました。送り状のバーコードを読み直してください。', 'bad'); return; }
-  const no = S.boxes.filter(b => b.fc === fc).length + 1;
-  S.boxes.push({ fc, no, ship, lines: cur, at: new Date().toLocaleString('ja-JP') });
-  S.open[fc] = [];
-  save(); render(); say(`箱 ${fc}-${no} を確定しました（送り状 ${ship}）。次の箱へどうぞ。`, 'good');
+  const bad = !yamatoOk(ship);
+  const no = S.boxes.filter(b => b.fc === fc).length + 1, n = cur.reduce((t, l) => t + l.qty, 0);
+  // 12/14：読んだらすぐ確定せず、中身と送り状を見せて「確定する」を押してもらう
+  $('#dlgTitle').textContent = `箱 ${fc}-${no} を確定しますか？`;
+  $('#dlgBody').innerHTML = `<p>送り状 <b>${esc(ship)}</b>${bad ? '<br><span style="color:#b00020;font-weight:600">ヤマトの送り状番号の形（12桁）に合いません。番号を確かめてください。</span>' : ''}</p>
+    <p class="note">この箱の中身 ${n} 点（PO ${esc([...new Set(cur.map(l => l.po))].join('・'))}）</p>
+    <ul style="margin:6px 0 0;padding-left:18px">${cur.map(l => `<li>${esc(nameOf(l.jan) || l.jan)} × ${l.qty}</li>`).join('')}</ul>`;
+  openDlg([['やめる', '', () => say('箱の確定をやめました。', 'bad')], ['確定する', 'pri', () => {
+    S.boxes.push({ fc, no, ship, lines: cur, at: new Date().toLocaleString('ja-JP') });
+    S.open[fc] = [];
+    save(); render(); afterClose(fc, no, ship);
+  }]]);
+}
+// 確定のあと：次に何をするかを選んでもらう
+function afterClose(fc, no, ship) {
+  const c = packed(fc), rows = needs(fc), left = rows.reduce((t, r) => t + Math.max(0, r.need - (c[r.po + '|' + r.jan] || 0)), 0);
+  say(`箱 ${fc}-${no} を確定しました（送り状 ${ship}）。`, 'good');
+  $('#dlgTitle').textContent = `✓ 箱 ${fc}-${no} を確定しました`;
+  $('#dlgBody').innerHTML = left > 0
+    ? `<p>表示中のPOにまだ <b>${left} 点</b> 残っています。続けて次の箱（${fc}-${no + 1}）に詰めますか？</p>`
+    : `<p>表示中のPOはすべて箱詰めが終わりました。次のPOのバーコードを読んでください。</p>`;
+  const nextPo = () => { S.pos = []; S.all = false; addMode = false; save(); render(); say('次のPOのバーコードを読んでください。', 'good'); $('#poIn').focus(); };
+  const sameBox = () => { say(`次の箱 ${fc}-${no + 1} に商品を入れてください。`, 'good'); };
+  openDlg(left > 0 ? [['新しいPOを読む', 'sec', nextPo], ['続けて次の箱を詰める', 'pri', sameBox]] : [['次のPOを読む', 'pri', nextPo]]);
 }
 async function onShip(file) {
   say('送り状を読み取り中…');
