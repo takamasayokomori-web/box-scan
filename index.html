@@ -39,7 +39,7 @@ header h1{font-size:clamp(26px,6vw,40px);flex:1 1 260px}
 </style>
 <header><div class="wrap">
   <div style="flex-basis:100%"><span class="tab">PO 箱詰め（試作）</span> <label class="btn" style="display:inline-flex;align-items:center;min-height:36px;padding:0 12px;border-radius:8px;cursor:pointer;border:1px solid var(--rule);font-size:14px;margin-left:8px">データを読み込む<input id="dataFile" type="file" accept=".json,application/json" hidden></label> <span id="dataName" class="note"></span></div>
-  <h1>箱詰めスキャン <small class="note" style="font-size:12px">版 12/14-5</small></h1>
+  <h1>箱詰めスキャン <small class="note" style="font-size:12px">版 12/14-6</small></h1>
   <div class="start">
     <form class="fcbar" id="poForm">
       <label for="poIn" class="note">ピッキングリストのPO番号</label>
@@ -47,6 +47,7 @@ header h1{font-size:clamp(26px,6vw,40px);flex:1 1 260px}
       <button class="sec" type="submit">開く</button>
       <button class="pri" type="button" id="poLive">カメラで読む</button>
       <label class="btn" style="display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:8px;cursor:pointer;border:1px solid var(--rule)">写真で読む<input id="poPhoto" type="file" accept="image/*" capture="environment" hidden></label>
+      <button type="button" id="allReset" style="margin-left:auto;color:#b00020;border-color:#b00020">オールリセット</button>
     </form>
     <div class="fcnow"><span class="note">納品先</span><b id="fcBig"></b><span id="fcPos" class="note"></span></div>
     <div id="fcWarn" class="warn"></div>
@@ -308,10 +309,11 @@ function render() {
   $('#fcBig').textContent = fc;
   const sel = S.pos.filter(x => fcs[fc].some(p => p.po === x)), others = fcs[fc].length - sel.length;
   $('#fcPos').innerHTML = sel.length
-    ? `表示中の PO <b>${sel.map(esc).join('・')}</b>（${sel.length}件）`
+    ? `表示中の PO ` + sel.map(x => `<b>${esc(x)}</b> <button type="button" class="sm" data-delpo="${esc(x)}" aria-label="PO ${esc(x)} を取り消す" style="color:#b00020">×取消</button>`).join('　') + `（${sel.length}件）`
       + ` <button type="button" class="sm" id="addPo">＋ POを追加</button>`
       + (others ? ` <button type="button" class="sm" id="allPo">同じ納品先のPOをすべて出す（ほか ${others} 件）</button>` : '')
     : 'PO ' + fcs[fc].map(p => esc(p.po)).join('・');
+  document.querySelectorAll('[data-delpo]').forEach(b => b.onclick = () => delPo(b.dataset.delpo));
   const ap = $('#allPo'); if (ap) ap.onclick = () => { S.pos = []; addMode = false; save(); render(); say(''); };
   const ad = $('#addPo'); if (ad) ad.onclick = () => { addMode = true; $('#poIn').value = ''; $('#poIn').focus(); say('追加する PO のバーコードを読んでください（カメラ・写真・入力どれでも）。', 'good'); };
   const sib = fcList.filter(f => f !== fc && f.slice(0, 3) === fc.slice(0, 3)).sort();
@@ -520,6 +522,14 @@ async function onPo(file) {
   else if (codes.length) say(`読めたバーコード：${codes.slice(0, 3).join('、')}。このPOはアプリに入っていません。`, 'bad');
   else say('バーコードが読めませんでした。ページの一番上のバーコードに近づいて撮るか、下の一覧からPOを選んでください。', 'bad');
 }
+function delPo(po) {
+  const cur = S.open[S.fc] || [], n = cur.filter(l => l.po === po).reduce((t, l) => t + l.qty, 0);
+  const done = () => { S.pos = S.pos.filter(x => x !== po); S.open[S.fc] = cur.filter(l => l.po !== po); save(); render(); say(`PO ${po} を取り消しました。`, 'good'); };
+  if (!n) { done(); return; }
+  $('#dlgTitle').textContent = `PO ${po} を取り消しますか？`;
+  $('#dlgBody').innerHTML = `<p>作業中の箱に入れたこのPOの商品 ${n} 点も箱から外します（確定した箱はそのまま）。</p>`;
+  openDlg([['やめる', ''], ['取り消す', 'pri', done]]);
+}
 function openPo(p) {
   if (addMode && S.pos.length) {
     addMode = false;
@@ -639,11 +649,13 @@ $('#copyCsv').addEventListener('click', async () => {
   try { await navigator.clipboard.writeText(csv); say(`${rows.length} 行をコピーしました。`, 'good'); }
   catch (e) { t.select(); say('下の欄を長押しして全部コピーしてください。'); }
 });
-$('#reset').addEventListener('click', () => {
-  $('#dlgTitle').textContent = 'この端末の記録をすべて消しますか？';
-  $('#dlgBody').innerHTML = '<p>作業中の箱と確定した箱の記録が消えます。元に戻せません。</p>';
-  openDlg([['やめる', ''], ['すべて消す', 'pri', () => { S = { fc: S.fc, open: {}, boxes: [] }; save(); render(); say('記録を消しました。'); }]]);
-});
+function allReset() {
+  $('#dlgTitle').textContent = 'オールリセットしますか？';
+  $('#dlgBody').innerHTML = '<p>読んだPO・作業中の箱・確定した箱・照合の記録がすべて消えます。元に戻せません。<br>（POのデータそのものは残るので、すぐ次のPOを読めます）</p>';
+  openDlg([['やめる', ''], ['すべて消す', 'pri', () => { S = { fc: S.fc, open: {}, boxes: [], ver: {}, pos: [] }; addMode = false; save(); render(); say('リセットしました。最初のPOのバーコードを読んでください。', 'good'); $('#poIn').focus(); }]]);
+}
+$('#reset').addEventListener('click', allReset);
+$('#allReset').addEventListener('click', allReset);
 
 render();
 }
