@@ -35,18 +35,23 @@ header h1{font-size:clamp(26px,6vw,40px);flex:1 1 260px}
 .start{flex-basis:100%;display:grid;gap:8px}
 .fcnow{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
 .fcnow b{font:700 clamp(28px,8vw,40px) Inter,sans-serif;line-height:1;color:var(--red)}
+.readlist{margin:6px 0 8px;border-collapse:collapse}
+.readlist th{font-weight:400;color:var(--mut);text-align:left;padding:3px 14px 3px 0;white-space:nowrap;font-size:14px}
+.readlist td{font:700 22px Inter,sans-serif;padding:3px 10px 3px 0}
+.readlist .grp td,.readlist .grp th{border-top:1px solid var(--rule);padding-top:8px}
 .warn{font-size:14px;font-weight:600;color:var(--red)}
 </style>
 <header><div class="wrap">
   <div style="flex-basis:100%"><span class="tab">PO 箱詰め（試作）</span> <label class="btn" style="display:inline-flex;align-items:center;min-height:36px;padding:0 12px;border-radius:8px;cursor:pointer;border:1px solid var(--rule);font-size:14px;margin-left:8px">データを読み込む<input id="dataFile" type="file" accept=".json,application/json" hidden></label> <span id="dataName" class="note"></span></div>
-  <h1>箱詰めスキャン <small class="note" style="font-size:12px">版 12/14-14</small></h1>
+  <h1>箱詰めスキャン <small class="note" style="font-size:12px">版 12/14-15</small></h1>
   <div class="start">
     <form class="fcbar" id="poForm">
       <span class="note">ピッキングリスト左上のバーコード</span>
       <input id="poIn" type="hidden"><datalist id="poList"></datalist>
       <button class="pri" type="button" id="poLive" style="min-height:52px;font-size:17px;padding:0 20px">バーコードを読む</button>
     </form>
-    <div class="fcnow"><span class="note">納品先</span><b id="fcBig"></b><span id="fcPos" class="note"></span></div>
+    <div id="fcPos"></div>
+    <div class="fcnow" id="fcRow"><span class="note">納品先</span><b id="fcBig"></b></div>
     <div id="fcWarn" class="warn"></div>
     <details class="note" hidden><summary>納品先を一覧から選ぶ</summary><select id="fc" aria-label="納品先（FC）" style="margin-top:6px"></select></details>
   </div>
@@ -308,11 +313,16 @@ function render() {
   const fc = S.fc, cur = S.open[fc] || [];
   $('#fcBig').textContent = (S.pos.length || S.all) ? fc : '–';
   const sel = S.pos.filter(x => fcs[fc].some(p => p.po === x)), others = fcs[fc].length - sel.length;
+  // 12/14 横森さん：読んだバーコード（エアロジの注文ID）→ 注文番号（PO）→ 納品先 の順に出す
+  const slipOf = x => { const p = DATA.find(d => d.po === x); return (S.read && S.read[x]) || (p && p.slip) || ''; };
+  $('#fcRow').hidden = !(sel.length || S.all);
   $('#fcPos').innerHTML = sel.length
-    ? `読んだリスト ` + sel.map(x => `<b>${esc(x)}</b> <button type="button" class="sm" data-delpo="${esc(x)}" aria-label="${esc(x)} を取り消す" style="color:#b00020">×取消</button>`).join('　') + `（${sel.length}件）`
-      + ` <button type="button" class="sm" id="addPo">＋ 別のリストも追加</button>`
+    ? `<table class="readlist">` + sel.map((x, k) => `<tr class="${k ? 'grp' : ''}"><th>読んだバーコード</th><td>${esc(slipOf(x))}</td>
+          <td rowspan="2"><button type="button" class="sm" data-delpo="${esc(x)}" aria-label="${esc(x)} を取り消す" style="color:#b00020">×取消</button></td></tr>
+        <tr><th>注文番号</th><td>${esc(x)}</td></tr>`).join('') + `</table>`
+      + `<button type="button" class="sm" id="addPo" style="padding:0 12px;margin-bottom:8px">＋ 別のリストも追加</button>`
 
-    : S.all ? 'PO ' + fcs[fc].map(p => esc(p.po)).join('・') : 'まだバーコードを読んでいません';
+    : S.all ? '<p class="note">注文番号 ' + fcs[fc].map(p => esc(p.po)).join('・') + '</p>' : '<p class="note">まだバーコードを読んでいません</p>';
   document.querySelectorAll('[data-delpo]').forEach(b => b.onclick = () => delPo(b.dataset.delpo));
   const ap = $('#allPo'); if (ap) ap.onclick = () => { S.pos = []; S.all = true; addMode = false; save(); render(); say(''); };
   const ad = $('#addPo'); if (ad) ad.onclick = () => { addMode = true; $('#poIn').value = ''; say('追加するピッキングリスト左上のバーコードを読んでください。', 'good'); $('#poLive').click(); };
@@ -569,12 +579,13 @@ function delPo(po) {
   $('#dlgBody').innerHTML = `<p>作業中の箱に入れたこのPOの商品 ${n} 点も箱から外します（確定した箱はそのまま）。</p>`;
   openDlg([['やめる', ''], ['取り消す', 'pri', done]]);
 }
-function openPo(p) {
+function openPo(p, raw) {
+  if (raw) { S.read ||= {}; const d = String(raw).replace(/\D/g, ''); S.read[p.po] = d ? String(+d) : String(raw).trim(); }
   if (addMode && S.pos.length) {
     addMode = false;
-    if (p.fc !== S.fc) { say(`PO ${p.po} の納品先は ${p.fc} で、今の箱（${S.fc}）と違うので追加できません。別の箱にしてください。`, 'bad'); return; }
+    if (p.fc !== S.fc) { say(`このリスト（注文番号 ${p.po}）は納品先が ${p.fc} で、今の箱（${S.fc}）と違うので追加できません。別の箱にしてください。`, 'bad'); return; }
     if (!S.pos.includes(p.po)) S.pos.push(p.po);
-    save(); render(); say(`PO ${p.po} を追加しました（${S.pos.length}件を表示中）。`, 'good'); return;
+    save(); render(); say(`注文番号 ${p.po} のリストを追加しました（${S.pos.length}件）。`, 'good'); return;
   }
   S.fc = p.fc; S.pos = [p.po]; S.all = false; save(); render(); say(`このリストの納品先は ${p.fc} です。商品のバーコードを読んでください。`, 'good');
 }
@@ -591,7 +602,7 @@ function submitPo() {
   if (!raw.trim()) return;
   const hit = findPo(raw);
   $('#poIn').value = '';
-  if (hit) openPo(hit);
+  if (hit) openPo(hit, raw);
   else say(`読んだ値「${raw.trim()}」に当たる PO がデータにありません（データ：${DNAME || '不明'}・${DATA.length} PO）。`, 'bad');
   $('#poIn').focus();
 }
@@ -634,8 +645,8 @@ onFile('#ship', onShip);
 $('#shipManual').addEventListener('click', shipByHand);
 $('#poLive').addEventListener('click', () => liveScan('ピッキングリスト左上のバーコード', ['Code39', 'Code128', 'QRCode'], t => {
   const hit = DATA.find(p => t.toUpperCase().includes(p.po) || (p.slip && String(+t.replace(/\D/g, '') || '') === p.slip));
-  if (hit) { openPo(hit); return false; }
-  say(`読めたバーコード：${t}。このPOはアプリに入っていません。`, 'bad'); return true;
+  if (hit) { openPo(hit, t); return false; }
+  say(`読んだバーコード ${t} のリストはアプリに入っていません。`, 'bad'); return true;
 }, true));
 $('#prodLive').addEventListener('click', () => liveScan(`商品のバーコード（${S.fc}）`, PRODUCT, t => {
   if (!/^\d{8,14}$/.test(t)) return true;
