@@ -56,7 +56,8 @@ ul.list li .nm{flex:1}
 </div></header>
 <main class="wrap">
   <div class="box">
-    <label class="btn pri">商品のバーコードを撮る<input type="file" accept="image/*" capture="environment" id="shot"></label>
+    <button type="button" class="pri" id="liveBtn" style="width:100%;min-height:56px;border-radius:10px;font-size:18px">バーコードを読む（カメラ）</button>
+    <label class="btn" style="margin-top:8px;border:1px solid #888c8c;border-radius:10px;min-height:48px;font-size:15px">うまく読めないとき：写真で読む<input type="file" accept="image/*" capture="environment" id="shot"></label>
     <div class="row" style="margin-top:10px">
       <input id="janIn" inputmode="numeric" placeholder="JAN を手で入れる" style="min-height:48px;border:1px solid #888c8c;border-radius:8px;padding:0 10px">
       <button type="button" class="sec" id="janGo" style="flex:0 0 auto">開く</button>
@@ -104,12 +105,30 @@ ul.list li .nm{flex:1}
   </div>
 </main>
 
+<style>
+#live{position:fixed;inset:0;z-index:30;background:#000;color:#fff;display:flex;flex-direction:column}
+#live[hidden]{display:none}
+[hidden]{display:none!important}
+.lv-top{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;padding-top:max(10px,env(safe-area-inset-top))}
+.lv-top b{font-size:18px}.lv-top button{background:#fff;color:#000;border:0}
+.lv-wrap{position:relative;flex:1;overflow:hidden}
+.lv-wrap video{width:100%;height:100%;object-fit:cover;display:block}
+.lv-band{position:absolute;left:4%;right:4%;top:32.5%;height:35%;border:2px solid rgba(255,255,255,.85);border-radius:12px;box-shadow:0 0 0 9999px rgba(0,0,0,.35)}
+.lv-line{position:absolute;left:6%;right:6%;top:50%;height:3px;background:#e3120b;box-shadow:0 0 8px #e3120b}
+.lv-wrap.hit .lv-band{border-color:#5fc98d;box-shadow:0 0 0 9999px rgba(29,122,70,.35)}
+.lv-msg{padding:14px;padding-bottom:max(14px,env(safe-area-inset-bottom));font-weight:600;font-size:16px;min-height:3.2em}
+</style>
+<div id="live" hidden>
+  <div class="lv-top"><b id="liveTitle"></b><button type="button" id="liveClose">閉じる</button></div>
+  <div class="lv-wrap" id="liveWrap"><video id="liveVideo" playsinline muted autoplay></video><div class="lv-band"></div><div class="lv-line"></div></div>
+  <div class="lv-msg" id="liveMsg">赤い線をバーコードに合わせてください</div>
+</div>
 <script src="zxing-reader.js"></script>
 <script>
 {
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
-const say = (t, c) => { const e = $('#status'); e.textContent = t; e.className = c || ''; };
+const say = (t, c) => { const e = $('#status'); e.textContent = t; e.className = c || ''; const lv = document.getElementById('live'); if (lv && !lv.hidden) $('#liveMsg').textContent = t || '赤い線をバーコードに合わせてください'; };
 window.addEventListener('error', e => say('エラー：' + (e.message || e), 'bad'));
 window.addEventListener('unhandledrejection', e => say('エラー：' + ((e.reason && (e.reason.message || e.reason.name)) || e.reason), 'bad'));
 
@@ -149,7 +168,7 @@ function render() {
   $('#cntSub').textContent = unsent ? `未送信 ${unsent} 件（電波のよい所で「送信する」）` : (REC.length ? 'すべて送信済み' : '');
   const todo = LIST.filter(x => !done(x.jan)).slice(0, 80);
   $('#todo').innerHTML = todo.length ? todo.map(x => `<li><div class="nm"><b>${esc(x.name)}</b><span>${esc(x.jan)}${x.loc ? '・' + esc(x.loc) : ''}</span></div>${x.prio ? '<span class="tag">優先</span>' : ''}</li>`).join('')
-    : '<li class="note">一覧の商品はすべて測りました。</li>';
+    : '<li class="note">' + (LIST.length ? '一覧の商品はすべて測りました。' : '一覧がまだ読めていません（合言葉入りのリンクで一度開いてください）。') + '</li>';
 }
 
 // バーコード
@@ -176,6 +195,55 @@ $('#shot').addEventListener('change', async e => {
   if (codes.length > 1) { const k = codes.find(c => item(c)); if (!k) { say('バーコードが2つ以上写っています。1つだけ写して撮り直してください。', 'bad'); return; } codes = [k]; }
   say(''); open(codes[0]);
 });
+// --- カメラで続けて読む（赤い線に合わせると自動で読む） ---
+async function liveScan(title, formats, onHit, cont) {
+  let st;
+  say('カメラを起動しています…');
+  try {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw { name: 'カメラの機能がこのページに渡されていません' };
+    st = await Promise.race([
+      navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false }),
+      new Promise((_, rej) => setTimeout(() => rej({ name: '6秒待っても許可の画面が出ませんでした' }), 6000))
+    ]);
+    say('');
+  } catch (e) {
+    say('このページではカメラを直接使えませんでした（' + (e && e.name || e) + '）。「うまく読めないとき：写真で読む」を使ってください。', 'bad');
+    return;
+  }
+  await zx();
+  const ov = $('#live'), v = $('#liveVideo'), wrap = $('#liveWrap');
+  $('#liveTitle').textContent = title; $('#liveMsg').textContent = '赤い線をバーコードに合わせてください';
+  v.srcObject = st; ov.hidden = false;
+  try { await v.play(); } catch (e) {}
+  const cv = document.createElement('canvas'), cx = cv.getContext('2d', { willReadFrequently: true });
+  const last = {}; let stop = false, timer = 0;
+  const end = () => { stop = true; clearTimeout(timer); st.getTracks().forEach(t => t.stop()); v.srcObject = null; ov.hidden = true; };
+  $('#liveClose').onclick = end;
+  const tick = async () => {
+    if (stop) return;
+    if (v.videoWidth) {
+      // 画面の白い枠（縦の真ん中35%）だけを読む
+      const w = v.videoWidth, h = v.videoHeight, bh = Math.round(h * 0.35), y = Math.round((h - bh) / 2);
+      cv.width = w; cv.height = bh; cx.drawImage(v, 0, y, w, bh, 0, 0, w, bh);
+      try {
+        const r = await ZXingWASM.readBarcodes(cx.getImageData(0, 0, w, bh), { formats, maxNumberOfSymbols: 1, tryHarder: true });
+        const t = (r.find(x => x.isValid !== false) || {}).text;
+        const now = performance.now();
+        if (t && (!last[t] || now - last[t] > 1500)) {
+          last[t] = now;
+          if (navigator.vibrate) navigator.vibrate(60);
+          wrap.classList.add('hit'); setTimeout(() => wrap.classList.remove('hit'), 350);
+          const keep = await onHit(t);
+          if (!cont || keep === false) { end(); return; }
+        }
+      } catch (e) {}
+    }
+    timer = setTimeout(tick, 120);
+  };
+  tick();
+}
+
+$('#liveBtn').addEventListener('click', () => liveScan('商品のバーコード', ['EAN-13', 'EAN-8', 'UPC-A', 'UPC-E'], async t => { say(''); open(t); return false; }, false));
 $('#janGo').addEventListener('click', () => { const j = $('#janIn').value.replace(/\D/g, ''); if (j.length < 8) { say('JAN は8桁か13桁です。', 'bad'); return; } $('#janIn').value = ''; open(j); });
 
 let cur = null;
