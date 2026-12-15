@@ -103,7 +103,7 @@ h2 { font-size: 17px; margin: 0 0 10px; }
 // 鍵はハコログと同じ（#k=… 付きのリンクを1回開けば端末に入る。# 以降はサーバーに送られない）
 if (location.hash.startsWith('#k=')) {
   localStorage.setItem('box-key', decodeURIComponent(location.hash.slice(3)));
-  history.replaceState(null, '', location.pathname);
+  history.replaceState(null, '', location.pathname + location.search);
 }
 const $ = id => document.getElementById(id);
 const TV = new URLSearchParams(location.search).has('tv');
@@ -208,7 +208,7 @@ function series() {
 }
 let G = null;
 function chart() {
-  const w = 1000, h = 300, L = 48, R = 110, T = 14, B = 30, x0 = 7 * 60, x1 = 19 * 60;
+  const w = 1000, h = TV ? 200 : 300, L = 48, R = 110, T = 14, B = 30, x0 = 7 * 60, x1 = 19 * 60;
   const ymax = Math.max(D.counts.target, ...D.curve.map(p => p[1])) * 1.08 || 10;
   const X = m => L + (m - x0) / (x1 - x0) * (w - L - R), Y = v => h - B - v / ymax * (h - T - B);
   const S = series(); G = {X, Y, S, L, R, w, h, T, B, x0, x1};
