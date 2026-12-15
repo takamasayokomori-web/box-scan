@@ -140,11 +140,22 @@ const QKEY = 'size-rec-v1';
 let LIST = []; try { LIST = JSON.parse(localStorage.getItem('size-list') || '[]'); } catch (e) {}
 let REC = []; try { REC = JSON.parse(localStorage.getItem(QKEY) || '[]'); } catch (e) {}
 const saveRec = () => { try { localStorage.setItem(QKEY, JSON.stringify(REC)); } catch (e) {} };
-// 12/15 横森さん「名前は選択式に」。人が増えたら NAMES に足す
-const NAMES = ['隆政'];
-$('#by').innerHTML = '<option value="">選んでください</option>' + NAMES.map(n => `<option>${esc(n)}</option>`).join('');
-if (NAMES.includes(localStorage.getItem('size-by'))) $('#by').value = localStorage.getItem('size-by');
-$('#by').addEventListener('change', () => localStorage.setItem('size-by', $('#by').value.trim()));
+// 12/15 横森さん「名前は選択式に」「佐藤、市倉、廣田」「新しく追加する機能も」。追加した名前はこの端末に残る
+const BASE_NAMES = ['佐藤', '市倉', '廣田'];
+let EXTRA = []; try { EXTRA = JSON.parse(localStorage.getItem('size-names') || '[]'); } catch (e) {}
+function fillNames(sel) {
+  const names = [...BASE_NAMES, ...EXTRA.filter(n => !BASE_NAMES.includes(n))];
+  $('#by').innerHTML = '<option value="">選んでください</option>' + names.map(n => `<option>${esc(n)}</option>`).join('') + '<option value="__add">＋ 名前を追加する</option>';
+  const v = sel || localStorage.getItem('size-by');
+  if (names.includes(v)) $('#by').value = v;
+}
+fillNames();
+$('#by').addEventListener('change', () => {
+  if ($('#by').value !== '__add') { localStorage.setItem('size-by', $('#by').value); return; }
+  const n = (prompt('追加する名前を入れてください') || '').trim().slice(0, 20);
+  if (n) { if (!EXTRA.includes(n) && !BASE_NAMES.includes(n)) { EXTRA.push(n); localStorage.setItem('size-names', JSON.stringify(EXTRA)); } localStorage.setItem('size-by', n); }
+  fillNames(n);
+});
 
 // 測ってほしい商品の一覧（size.enc・暗号化）を取る
 (async () => {
@@ -272,7 +283,7 @@ $('#saveBtn').addEventListener('click', () => {
   const slotV = (document.querySelector('#slot input:checked') || {}).value || '';
   if (l === '' && w === '' && h === '' && g === '' && !slotV) { say('どれか1つは入れてください（長さ・幅・高さ・重さ・厚さ定規のどれか）。', 'bad'); return; }
   if (g !== '' && (g <= 0 || g > 50000)) { say('重さは g で入れてください（例：250）。', 'bad'); return; }
-  const by = $('#by').value.trim(); if (!by) { say('下の「測った人」を選んでください。', 'bad'); $('#by').focus(); return; }
+  const by = $('#by').value.trim(); if (!by || by === '__add') { say('下の「測った人」を選んでください。', 'bad'); $('#by').focus(); return; }
   localStorage.setItem('size-by', by);
   const it = item(cur);
   REC.push({ rid: 'Z' + Date.now().toString(36).toUpperCase() + Math.random().toString(36).slice(2, 5), jan: cur, name: it ? it.name : '', l, w, h, g,
