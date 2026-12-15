@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>今日の出荷</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-0: #f4f4f2; --surface-1: #ffffff; --line: #e2e2de;
+  --text-primary: #191919; --text-secondary: #666666;
+  --series-1: #257de0;  /* ピッキング済 */
+  --series-2: #f47230;  /* 送り状 */
+  --series-3: #00b894;  /* 梱包済 */
+  --ref: #8a8a86;
+  --good: #0a7d24; --good-bg: #e6f4e9; --warn: #a35d00; --warn-bg: #fdf1dc; --bad: #b42318; --bad-bg: #fdecea;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) .viz-root {
+    color-scheme: dark;
+    --surface-0: #111111; --surface-1: #191919; --line: #2e2e2e;
+    --text-primary: #efefef; --text-secondary: #9c9c9c;
+    --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --ref: #777;
+    --good: #4cc26a; --good-bg: #13301b; --warn: #e8a33b; --warn-bg: #33270f; --bad: #f07167; --bad-bg: #3a1714;
+  }
+}
+:root[data-theme="dark"] .viz-root {
+  color-scheme: dark;
+  --surface-0: #111111; --surface-1: #191919; --line: #2e2e2e;
+  --text-primary: #efefef; --text-secondary: #9c9c9c;
+  --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --ref: #777;
+  --good: #4cc26a; --good-bg: #13301b; --warn: #e8a33b; --warn-bg: #33270f; --bad: #f07167; --bad-bg: #3a1714;
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+.viz-root { background: var(--surface-0); color: var(--text-primary); min-height: 100vh;
+  font-family: "Noto Sans JP", "Hiragino Sans", "Yu Gothic UI", sans-serif; padding: 16px 20px 28px; }
+header { display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; margin-bottom: 14px; }
+h1 { font-size: 26px; margin: 0; }
+.sub { color: var(--text-secondary); font-size: 15px; }
+.stale { color: var(--bad); font-weight: 700; }
+.tools { margin-left: auto; display: flex; gap: 8px; }
+button { font: inherit; font-size: 14px; border: 1px solid var(--line); background: var(--surface-1); color: var(--text-primary);
+  border-radius: 8px; padding: 6px 12px; cursor: pointer; }
+.tiles { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; }
+.tile { background: var(--surface-1); border-radius: 14px; padding: 14px 16px; border: 1px solid var(--line); }
+.tile .k { font-size: 15px; color: var(--text-secondary); display: flex; align-items: center; gap: 8px; }
+.tile .v { font-size: 54px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; margin-top: 4px; }
+.tile .d { font-size: 14px; color: var(--text-secondary); margin-top: 2px; }
+.sw { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+.tile.rest { border: 2px solid var(--text-primary); }
+.bar { height: 10px; border-radius: 5px; background: var(--line); margin-top: 8px; overflow: hidden; }
+.bar > i { display: block; height: 100%; border-radius: 5px; }
+.pace { display: grid; grid-template-columns: 1.3fr 1fr; gap: 12px; margin-top: 12px; }
+.card { background: var(--surface-1); border-radius: 14px; padding: 16px; border: 1px solid var(--line); }
+.msg { border-radius: 12px; padding: 16px 18px; font-size: 26px; font-weight: 700; display: flex; gap: 12px; align-items: center; }
+.msg.good { background: var(--good-bg); color: var(--good); }
+.msg.warn { background: var(--warn-bg); color: var(--warn); }
+.msg.bad { background: var(--bad-bg); color: var(--bad); }
+.msg small { display: block; font-size: 16px; font-weight: 400; color: var(--text-primary); margin-top: 4px; }
+.nums { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 12px; }
+.nums div { font-size: 14px; color: var(--text-secondary); }
+.nums b { display: block; font-size: 30px; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.step { display: inline-flex; gap: 6px; align-items: center; margin-top: 4px; }
+.step button { padding: 2px 10px; font-size: 18px; }
+.chartwrap { position: relative; }
+svg { width: 100%; height: auto; display: block; }
+.axis text { fill: var(--text-secondary); font-size: 12px; }
+.grid line { stroke: var(--line); }
+.tip { position: absolute; pointer-events: none; background: var(--surface-1); border: 1px solid var(--line); border-radius: 8px;
+  padding: 8px 10px; font-size: 13px; box-shadow: 0 4px 14px rgba(0,0,0,.12); display: none; white-space: nowrap; }
+.legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 14px; margin: 0 0 6px; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.lg-line { width: 18px; height: 0; border-top: 2px solid; display: inline-block; }
+table { border-collapse: collapse; width: 100%; font-size: 15px; }
+th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+td.n { text-align: right; font-variant-numeric: tabular-nums; }
+h2 { font-size: 17px; margin: 0 0 10px; }
+.empty { padding: 40px; text-align: center; font-size: 18px; color: var(--text-secondary); }
+@media (max-width: 900px) {
+  .tiles { grid-template-columns: repeat(2, 1fr); } .tile .v { font-size: 40px; }
+  .pace { grid-template-columns: 1fr; } .nums { grid-template-columns: repeat(2, 1fr); }
+}
+</style>
+</head>
+<body>
+<div class="viz-root">
+  <header>
+    <h1 id="title">今日の出荷</h1>
+    <span class="sub" id="made"></span>
+    <div class="tools"><button id="theme" type="button">表示の明暗</button><button id="tbl" type="button">表で見る</button></div>
+  </header>
+  <div id="app"><div class="empty">読み込み中…</div></div>
+</div>
+<script>
+// 鍵はハコログと同じ（#k=… 付きのリンクを1回開けば端末に入る。# 以降はサーバーに送られない）
+if (location.hash.startsWith('#k=')) {
+  localStorage.setItem('box-key', decodeURIComponent(location.hash.slice(3)));
+  history.replaceState(null, '', location.pathname);
+}
+const $ = id => document.getElementById(id);
+const th = localStorage.getItem('live-theme'); if (th) document.documentElement.dataset.theme = th;
+$('theme').onclick = () => {
+  const dark = getComputedStyle(document.querySelector('.viz-root')).colorScheme === 'dark';
+  document.documentElement.dataset.theme = dark ? 'light' : 'dark'; localStorage.setItem('live-theme', dark ? 'light' : 'dark');
+};
+let showTable = false; $('tbl').onclick = () => { showTable = !showTable; render(); };
+let D = null, lastMade = '';
+
+async function load() {
+  const k = localStorage.getItem('box-key');
+  if (!k) { $('app').innerHTML = '<div class="empty">合言葉のリンク（#k=…）を1回開いてください（ハコログと同じリンクで大丈夫です）</div>'; return; }
+  try {
+    const r = await fetch('live.enc?t=' + Date.now(), {cache: 'no-store'}); if (!r.ok) throw new Error(r.status);
+    const e = await r.json();
+    if (e.made === lastMade && D) { render(); return; }
+    const b = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+    const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(k), 'PBKDF2', false, ['deriveKey']);
+    const key = await crypto.subtle.deriveKey({name: 'PBKDF2', salt: b(e.salt), iterations: e.iter, hash: 'SHA-256'},
+                                              base, {name: 'AES-GCM', length: 256}, false, ['decrypt']);
+    const pt = await crypto.subtle.decrypt({name: 'AES-GCM', iv: b(e.iv)}, key, b(e.ct));
+    D = JSON.parse(new TextDecoder().decode(pt)); lastMade = e.made; render();
+  } catch (err) {
+    if (!D) $('app').innerHTML = '<div class="empty">データを開けませんでした（合言葉のリンクを開き直してください）</div>';
+  }
+}
+
+const toMin = s => { const [h, m] = s.split(':').map(Number); return h * 60 + m; };
+const hhmm = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(Math.round(m % 60)).padStart(2, '0');
+const W = ['日', '月', '火', '水', '木', '金', '土'];
+
+function staff() {
+  const o = localStorage.getItem('live-staff-' + D.date);
+  return o ? Number(o) : D.handy_n;
+}
+function setStaff(n) { localStorage.setItem('live-staff-' + D.date, Math.max(0, n)); render(); }
+
+function render() {
+  if (!D) return;
+  const c = D.counts, now = new Date(), nowM = now.getHours() * 60 + now.getMinutes();
+  const dd = new Date(D.date + 'T00:00:00');
+  $('title').textContent = `今日の出荷　${dd.getMonth() + 1}/${dd.getDate()}（${W[dd.getDay()]}）`;
+  const made = new Date(D.made), age = Math.round((now - made) / 60000);
+  $('made').innerHTML = `更新 ${hhmm(made.getHours() * 60 + made.getMinutes())}（${age}分前）` +
+    (age > 25 ? '　<span class="stale">データが古くなっています</span>' : '');
+  const done = c.packed != null ? c.packed : c.picked;          // 終わった数（照合を始めたら梱包済、それまではピッキング済）
+  const doneName = c.packed != null ? '梱包' : 'ピッキング';
+  const rest = Math.max(c.target - done, 0);
+  const endM = toMin(D.deadline), left = Math.max(endM - nowM, 0);
+  const n = staff(), rate = D.rate;
+  const need = (n > 0 && left > 0) ? rest / (left / 60) / n : null;
+  const finM = (n > 0 && rate > 0) ? nowM + rest / (rate * n) * 60 : null;
+  const pct = x => c.target ? Math.round(x / c.target * 100) : 0;
+
+  let msg;
+  if (rest === 0) msg = ['good', '✔', '今日の分はぜんぶ終わりました！', 'おつかれさまでした'];
+  else if (left === 0) msg = ['bad', '!', `締めの ${D.deadline} を過ぎました。あと ${rest} 件`, '集荷（18:00）に間に合うか、すぐ確認してください'];
+  else if (!finM) msg = ['warn', '…', `あと ${rest} 件`, 'ピッキングが始まると、終わる時刻の見込みが出ます'];
+  else if (finM <= endM - 15) msg = ['good', '✔', `このペースなら ${hhmm(finM)} に終わります`, `締め ${D.deadline} まで余裕あり。この調子でいきましょう`];
+  else if (finM <= endM) msg = ['warn', '▲', `ギリギリです（見込み ${hhmm(finM)}）`, `1人あたり 時速${need.toFixed(1)}件 で間に合います`];
+  else msg = ['bad', '!', `このままだと ${hhmm(finM)} までかかります`, `締め ${D.deadline} に間に合わせるには 1人あたり 時速${need ? need.toFixed(1) : '-'}件、または人を増やす必要があります`];
+
+  const tile = (k, v, d, color, cls) => `<div class="tile ${cls || ''}"><div class="k">${color ? `<span class="sw" style="background:var(${color})"></span>` : ''}${k}</div>
+    <div class="v">${v}</div><div class="d">${d}</div>${color ? `<div class="bar"><i style="width:${pct(typeof v === 'number' ? v : 0)}%;background:var(${color})"></i></div>` : ''}</div>`;
+  let h = '<div class="tiles">' +
+    tile('今日出す件数', c.target, c.not_alloc ? `うち引当前 ${c.not_alloc}件` : 'ぜんぶ引当済み') +
+    tile('送り状発行済', c.label, `${pct(c.label)}%`, '--series-2') +
+    tile('ピッキング済', c.picked, `${pct(c.picked)}%`, '--series-1') +
+    (c.packed != null ? tile('梱包済（照合済）', c.packed, `${pct(c.packed)}%`, '--series-3')
+                      : tile('梱包済', '—', '照合を始めると出ます')) +
+    tile(`残り（${doneName}）`, rest, `締め ${D.deadline} まで あと${Math.floor(left / 60)}時間${left % 60}分`, null, 'rest') +
+    '</div>';
+  h += `<div class="pace"><div class="card"><div class="msg ${msg[0]}"><span>${msg[1]}</span><div>${msg[2]}<small>${msg[3]}</small></div></div>
+    <div class="nums">
+      <div>人数（ハンディ）<b>${n}人</b><span class="step"><button type="button" onclick="setStaff(staff()-1)" aria-label="1人減らす">−</button><button type="button" onclick="setStaff(staff()+1)" aria-label="1人増やす">＋</button></span></div>
+      <div>1人あたりの時速（実績）<b>${rate ? rate.toFixed(1) : '-'}件</b>${D.rate_basis}</div>
+      <div>必要な時速（1人あたり）<b>${need != null ? need.toFixed(1) : '-'}件</b>${D.deadline}までに</div>
+      <div>終わる見込み<b>${finM ? hhmm(finM) : '-'}</b>今のペースのまま</div>
+    </div></div>
+    <div class="card"><h2>ハンディごとのピッキング（今日）</h2>${handyTable()}</div></div>`;
+  h += `<div class="card" style="margin-top:12px"><h2>時間ごとの進み具合</h2>${showTable ? histTable() : chart()}</div>`;
+  $('app').innerHTML = h;
+  if (!showTable) hookTip();
+}
+
+function handyTable() {
+  if (!D.per_handy.length) return '<div class="sub">まだピッキングがありません</div>';
+  const mx = Math.max(...D.per_handy.map(x => x[1]));
+  return '<table><tbody>' + D.per_handy.map(([k, v]) => `<tr><td>${k.replace('k-handy', 'ハンディ ')}${D.handies.includes(k) ? '　<span class="sub">作業中</span>' : ''}</td>
+    <td style="width:45%"><div class="bar" style="margin:0"><i style="width:${v / mx * 100}%;background:var(--series-1)"></i></div></td><td class="n">${v}件</td></tr>`).join('') + '</tbody></table>';
+}
+
+// 線：ピッキング済（WMS操作ログから10分ごと）、送り状・梱包済（10分ごとの取得の記録）。目安の線：今日出す件数と、始業→締めの理想ペース
+function series() {
+  const s = [{name: 'ピッキング済', color: '--series-1', pts: D.curve.map(([t, v]) => [toMin(t), v])},
+             {name: '送り状発行済', color: '--series-2', pts: (D.lcurve || []).map(([t, v]) => [toMin(t), v])}];
+  if ((D.hist || []).some(x => x[4] != null)) s.push({name: '梱包済', color: '--series-3', pts: D.hist.filter(x => x[4] != null).map(x => [toMin(x[0]), x[4]])});
+  return s;
+}
+let G = null;
+function chart() {
+  const w = 1000, h = 300, L = 48, R = 110, T = 14, B = 30, x0 = 7 * 60, x1 = 19 * 60;
+  const ymax = Math.max(D.counts.target, ...D.curve.map(p => p[1])) * 1.08 || 10;
+  const X = m => L + (m - x0) / (x1 - x0) * (w - L - R), Y = v => h - B - v / ymax * (h - T - B);
+  const S = series(); G = {X, Y, S, L, R, w, h, T, B, x0, x1};
+  let g = '<g class="grid">';
+  const step = Math.pow(10, Math.floor(Math.log10(ymax))) * (ymax / Math.pow(10, Math.floor(Math.log10(ymax))) > 5 ? 2 : 1);
+  for (let v = 0; v <= ymax; v += step) g += `<line x1="${L}" x2="${w - R}" y1="${Y(v)}" y2="${Y(v)}"/>`;
+  g += '</g><g class="axis">';
+  for (let v = 0; v <= ymax; v += step) g += `<text x="${L - 8}" y="${Y(v) + 4}" text-anchor="end">${v}</text>`;
+  for (let m = x0; m <= x1; m += 60) g += `<text x="${X(m)}" y="${h - 8}" text-anchor="middle">${m / 60}時</text>`;
+  g += '</g>';
+  const tg = D.counts.target, s0 = toMin(D.start), e0 = toMin(D.deadline);
+  g += `<line x1="${L}" x2="${w - R}" y1="${Y(tg)}" y2="${Y(tg)}" stroke="var(--ref)" stroke-dasharray="6 5" stroke-width="1.5"/>
+        <text x="${L + 6}" y="${Y(tg) - 6}" fill="var(--text-secondary)" font-size="12">今日出す ${tg}</text>
+        <line x1="${X(s0)}" y1="${Y(0)}" x2="${X(e0)}" y2="${Y(tg)}" stroke="var(--ref)" stroke-width="1" stroke-dasharray="2 4"/>
+        <line x1="${X(e0)}" x2="${X(e0)}" y1="${T}" y2="${h - B}" stroke="var(--ref)" stroke-width="1"/>
+        <text x="${X(e0) + 4}" y="${T + 10}" fill="var(--text-secondary)" font-size="12">締め ${D.deadline}</text>`;
+  const now = new Date(), nm = now.getHours() * 60 + now.getMinutes();
+  if (nm > x0 && nm < x1) g += `<line x1="${X(nm)}" x2="${X(nm)}" y1="${T}" y2="${h - B}" stroke="var(--text-primary)" stroke-width="1" opacity=".25"/>`;
+  const labels = [];
+  for (const s of S) {
+    if (!s.pts.length) continue;
+    g += `<polyline fill="none" stroke="var(${s.color})" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" points="${s.pts.map(p => X(p[0]) + ',' + Y(p[1])).join(' ')}"/>`;
+    const p = s.pts[s.pts.length - 1]; labels.push({y: Y(p[1]), x: X(p[0]), s, v: p[1]});
+  }
+  labels.sort((a, b) => a.y - b.y);
+  for (let i = 1; i < labels.length; i++) if (labels[i].y - labels[i - 1].y < 16) labels[i].y = labels[i - 1].y + 16;
+  for (const l of labels) g += `<circle cx="${l.x}" cy="${Y(l.v)}" r="4" fill="var(${l.s.color})" stroke="var(--surface-1)" stroke-width="2"/>
+     <text x="${l.x + 8}" y="${l.y + 4}" font-size="13" fill="var(--text-primary)">${l.s.name} ${l.v}</text>`;
+  g += `<line id="cross" y1="${T}" y2="${h - B}" stroke="var(--text-secondary)" stroke-width="1" style="display:none"/>
+        <rect id="hit" x="${L}" y="${T}" width="${w - L - R}" height="${h - T - B}" fill="transparent"/>`;
+  const lg = S.filter(s => s.pts.length).map(s => `<span><i class="lg-line" style="border-color:var(${s.color})"></i>${s.name}</span>`).join('') +
+    '<span><i class="lg-line" style="border-color:var(--ref);border-top-style:dashed"></i>今日出す件数</span><span><i class="lg-line" style="border-color:var(--ref);border-top-style:dotted"></i>理想のペース</span>';
+  return `<div class="legend">${lg}</div><div class="chartwrap"><svg viewBox="0 0 ${w} ${h}" role="img" aria-label="時間ごとの進み具合">${g}</svg><div class="tip" id="tip"></div></div>`;
+}
+function hookTip() {
+  const svg = document.querySelector('.chartwrap svg'), hit = $('hit'), tip = $('tip'), cross = $('cross');
+  if (!svg || !hit) return;
+  hit.addEventListener('mousemove', ev => {
+    const pt = svg.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY;
+    const p = pt.matrixTransform(svg.getScreenCTM().inverse());
+    const m = G.x0 + (p.x - G.L) / (G.w - G.L - G.R) * (G.x1 - G.x0);
+    const rows = G.S.filter(s => s.pts.length).map(s => {
+      let best = null; for (const q of s.pts) if (q[0] <= m + 5 && (!best || q[0] > best[0])) best = q;
+      return best ? `<div><span class="sw" style="background:var(${s.color})"></span> ${s.name} <b>${best[1]}</b></div>` : '';
+    }).join('');
+    cross.setAttribute('x1', G.X(m)); cross.setAttribute('x2', G.X(m)); cross.style.display = '';
+    tip.innerHTML = `<div class="sub">${hhmm(Math.max(m, G.x0))}</div>${rows}`; tip.style.display = 'block';
+    const r = svg.getBoundingClientRect(); let left = ev.clientX - r.left + 14; if (left > r.width - 170) left -= 190;
+    tip.style.left = left + 'px'; tip.style.top = (ev.clientY - r.top - 10) + 'px';
+  });
+  hit.addEventListener('mouseleave', () => { tip.style.display = 'none'; cross.style.display = 'none'; });
+}
+function histTable() {
+  const pk = Object.fromEntries(D.curve);
+  const rows = (D.hist || []).map(x => `<tr><td>${x[0]}</td><td class="n">${x[1]}</td><td class="n">${x[2]}</td><td class="n">${x[3]}</td><td class="n">${x[4] ?? '—'}</td></tr>`).join('');
+  return `<table><thead><tr><th>時刻</th><th>今日出す</th><th>送り状</th><th>ピッキング済</th><th>梱包済</th></tr></thead><tbody>${rows || '<tr><td colspan="5">まだ記録がありません</td></tr>'}</tbody></table>`;
+}
+load(); setInterval(load, 60000);          // データは1分ごとに見に行く（中身は10分ごとに作り直される）
+setInterval(render, 30000);                // 残り時間・見込みは30秒ごとに計算し直す
+</script>
+</body>
+</html>
