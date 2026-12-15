@@ -67,13 +67,13 @@ ul.list li .nm{flex:1}
   <div class="box hidden" id="form">
     <div class="nm"><b id="fName">－</b><span id="fJan"></span></div>
     <div class="amz" id="fAmz"></div>
-    <p class="note" style="margin:6px 0 10px">お客様に届く形（商品の箱・袋のまま）で測ってください。長さ・幅・高さは順不同で構いません。</p>
+    <p class="note" style="margin:6px 0 10px">お客様に届く形（商品の箱・袋のまま）で測ってください。長さ・幅・高さは順不同。<b>測れないところは空のままで飛ばして大丈夫です</b>（どれか1つ入っていれば保存できます）。</p>
     <div class="dims">
       <label class="f"><span>長さ cm</span><input id="vL" inputmode="decimal" autocomplete="off"></label>
       <label class="f"><span>幅 cm</span><input id="vW" inputmode="decimal" autocomplete="off"></label>
       <label class="f"><span>高さ（厚さ）cm</span><input id="vH" inputmode="decimal" autocomplete="off"></label>
     </div>
-    <label class="f" style="margin-top:8px"><span>重さ g（はかりが無ければ空で）</span><input id="vG" inputmode="numeric" autocomplete="off"></label>
+    <label class="f" style="margin-top:8px"><span>重さ g（空でOK）</span><input id="vG" inputmode="numeric" autocomplete="off"></label>
     <div style="margin-top:10px">
       <div class="note">ネコポスの厚さ定規（3cm）を通りますか？</div>
       <div class="seg" id="slot">
@@ -196,7 +196,10 @@ $('#cancel').addEventListener('click', () => { $('#form').classList.add('hidden'
 const num = s => { const v = String(s).replace(/[０-９．]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).replace(/[^\d.]/g, ''); return v === '' ? '' : Number(v); };
 $('#saveBtn').addEventListener('click', () => {
   const l = num($('#vL').value), w = num($('#vW').value), h = num($('#vH').value), g = num($('#vG').value);
-  for (const [v, n] of [[l, '長さ'], [w, '幅'], [h, '高さ']]) if (v === '' || !(v > 0) || v > 200) { say(n + 'を cm で入れてください（0より大きく200まで）。', 'bad'); return; }
+  // 12/15 横森さん「重さとか飛ばせるように」：どれも空でよい。入れたものだけ確かめる。何も無ければ保存しない
+  for (const [v, n] of [[l, '長さ'], [w, '幅'], [h, '高さ']]) if (v !== '' && (!(v > 0) || v > 200)) { say(n + 'は cm で入れてください（0より大きく200まで）。測れなければ空のままで。', 'bad'); return; }
+  const slotV = (document.querySelector('#slot input:checked') || {}).value || '';
+  if (l === '' && w === '' && h === '' && g === '' && !slotV) { say('どれか1つは入れてください（長さ・幅・高さ・重さ・厚さ定規のどれか）。', 'bad'); return; }
   if (g !== '' && (g <= 0 || g > 50000)) { say('重さは g で入れてください（例：250）。', 'bad'); return; }
   const by = $('#by').value.trim(); if (!by) { say('下の「測った人」に名前を入れてください。', 'bad'); $('#by').focus(); return; }
   localStorage.setItem('size-by', by);
@@ -204,9 +207,10 @@ $('#saveBtn').addEventListener('click', () => {
   REC.push({ rid: 'Z' + Date.now().toString(36).toUpperCase() + Math.random().toString(36).slice(2, 5), jan: cur, name: it ? it.name : '', l, w, h, g,
              slot: (document.querySelector('#slot input:checked') || {}).value || '', memo: $('#vM').value.trim(), by, at: new Date().toLocaleString('ja-JP'), sent: '' });
   saveRec(); $('#form').classList.add('hidden');
-  const sorted = [l, w, h].sort((a, b) => b - a);
-  const neko = sorted[0] <= 30 && sorted[1] <= 21 && sorted[2] <= 2.5 && (g === '' || g <= 900);
-  say(`保存しました（${sorted.join(' × ')} cm${g !== '' ? '・' + g + ' g' : ''}）${neko ? '：ネコポスの大きさです' : ''}。次の商品を撮ってください。`, 'good');
+  const dimsIn = [l, w, h].filter(v => v !== '').sort((a, b) => b - a);
+  const neko = dimsIn.length === 3 && dimsIn[0] <= 30 && dimsIn[1] <= 21 && dimsIn[2] <= 2.5 && (g === '' || g <= 900);
+  const shown = [dimsIn.length ? dimsIn.join(' × ') + ' cm' : '', g !== '' ? g + ' g' : '', slotV ? '定規' + slotV : ''].filter(Boolean).join('・');
+  say(`保存しました（${shown}）${neko ? '：ネコポスの大きさです' : ''}。次の商品を撮ってください。`, 'good');
   cur = null; render();
 });
 
