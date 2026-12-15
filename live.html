@@ -82,6 +82,12 @@ h2 { font-size: 17px; margin: 0 0 10px; }
   .tiles { grid-template-columns: repeat(2, 1fr); } .tile .v { font-size: 40px; }
   .pace { grid-template-columns: 1fr; } .nums { grid-template-columns: repeat(2, 1fr); }
 }
+/* ?tv：現場の大きな画面用（遠くから見る・ハンディ別の件数とボタンは出さない） */
+.tv .tools, .tv .handycard, .tv .step { display: none; }
+.tv .tile .v { font-size: 84px; } .tv .tile .k { font-size: 22px; } .tv .tile .d { font-size: 18px; }
+.tv .msg { font-size: 40px; } .tv .msg small { font-size: 22px; }
+.tv .nums b { font-size: 44px; } .tv .nums div { font-size: 18px; }
+.tv .pace { grid-template-columns: 1fr; } .tv h1 { font-size: 34px; } .tv .sub { font-size: 20px; }
 </style>
 </head>
 <body>
@@ -100,6 +106,8 @@ if (location.hash.startsWith('#k=')) {
   history.replaceState(null, '', location.pathname);
 }
 const $ = id => document.getElementById(id);
+const TV = new URLSearchParams(location.search).has('tv');
+if (TV) document.querySelector('.viz-root').classList.add('tv');
 const th = localStorage.getItem('live-theme'); if (th) document.documentElement.dataset.theme = th;
 $('theme').onclick = () => {
   const dark = getComputedStyle(document.querySelector('.viz-root')).colorScheme === 'dark';
@@ -178,7 +186,7 @@ function render() {
       <div>必要な時速（1人あたり）<b>${need != null ? need.toFixed(1) : '-'}件</b>${D.deadline}までに</div>
       <div>終わる見込み<b>${finM ? hhmm(finM) : '-'}</b>今のペースのまま</div>
     </div></div>
-    <div class="card"><h2>ハンディごとのピッキング（今日）</h2>${handyTable()}</div></div>`;
+    <div class="card handycard"><h2>ハンディごとのピッキング（今日）</h2>${handyTable()}</div></div>`;
   h += `<div class="card" style="margin-top:12px"><h2>時間ごとの進み具合</h2>${showTable ? histTable() : chart()}</div>`;
   $('app').innerHTML = h;
   if (!showTable) hookTip();
