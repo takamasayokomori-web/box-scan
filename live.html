@@ -82,12 +82,25 @@ h2 { font-size: 17px; margin: 0 0 10px; }
   .tiles { grid-template-columns: repeat(2, 1fr); } .tile .v { font-size: 40px; }
   .pace { grid-template-columns: 1fr; } .nums { grid-template-columns: repeat(2, 1fr); }
 }
-/* ?tv：現場の大きな画面用（遠くから見る・ハンディ別の件数とボタンは出さない） */
+/* ?tv：現場の大きな画面用（遠くから見る・ハンディ別の件数とボタンは出さない）
+   12/16 横森さん：倉庫のモニターでスクロールせずに全部見えるように。画面の高さ（vh）に合わせて文字を決め、グラフが残りの高さを埋める */
 .tv .tools, .tv .handycard, .tv .step { display: none; }
-.tv .tile .v { font-size: 84px; } .tv .tile .k { font-size: 22px; } .tv .tile .d { font-size: 18px; }
-.tv .msg { font-size: 40px; } .tv .msg small { font-size: 22px; }
-.tv .nums b { font-size: 44px; } .tv .nums div { font-size: 18px; }
-.tv .pace { grid-template-columns: 1fr; } .tv h1 { font-size: 34px; } .tv .sub { font-size: 20px; }
+.tv.viz-root { height: 100vh; min-height: 0; overflow: hidden; display: flex; flex-direction: column; padding: 1.6vh 1.6vw; }
+.tv header { margin-bottom: 1.2vh; flex: 0 0 auto; }
+.tv h1 { font-size: 4.4vh; } .tv .sub { font-size: 2.6vh; }
+.tv #app { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 1.4vh; }
+.tv .tiles { gap: 1vw; flex: 0 0 auto; }
+.tv .tile { padding: 1.2vh 1vw; }
+.tv .tile .k { font-size: 2.6vh; } .tv .tile .v { font-size: 9.5vh; margin-top: 0; } .tv .tile .d { font-size: 2.2vh; }
+.tv .bar { height: 1vh; margin-top: .8vh; }
+.tv .pace { margin-top: 0; grid-template-columns: 1fr; flex: 0 0 auto; }
+.tv .pace > .card:first-child { display: grid; grid-template-columns: 1.15fr 1fr; gap: 1.6vw; align-items: center; padding: 1.4vh 1.2vw; }
+.tv .msg { font-size: 4.2vh; padding: 1.4vh 1.2vw; } .tv .msg small { font-size: 2.5vh; }
+.tv .nums { margin-top: 0; grid-template-columns: repeat(2, 1fr); gap: 1.2vh 1.2vw; }
+.tv .nums b { font-size: 4.8vh; } .tv .nums div { font-size: 2vh; }
+.tv .chartcard { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; margin-top: 0 !important; padding: 1.2vh 1vw; }
+.tv .chartcard h2 { font-size: 2.4vh; margin-bottom: .6vh; } .tv .legend { font-size: 2vh; margin-bottom: .4vh; }
+.tv .chartwrap { flex: 1 1 auto; min-height: 0; } .tv .chartwrap svg { height: 100%; }
 </style>
 </head>
 <body>
@@ -187,10 +200,20 @@ function render() {
       <div>終わる見込み<b>${finM ? hhmm(finM) : '-'}</b>今のペースのまま</div>
     </div></div>
     <div class="card handycard"><h2>ハンディごとのピッキング（今日）</h2>${handyTable()}</div></div>`;
-  h += `<div class="card" style="margin-top:12px"><h2>時間ごとの進み具合</h2>${showTable ? histTable() : chart()}</div>`;
+  h += `<div class="card chartcard" style="margin-top:12px"><h2>時間ごとの進み具合</h2>${showTable ? histTable() : chart()}</div>`;
   $('app').innerHTML = h;
   if (!showTable) hookTip();
+  // ?tv：グラフの縦横比を、残った枠の大きさに合わせて描き直す（1回だけ）
+  if (TV && !showTable) {
+    const box = document.querySelector('.chartwrap'), r = box && box.getBoundingClientRect();
+    if (r && r.width > 0 && r.height > 40) {
+      const want = Math.max(120, Math.round(1000 * r.height / r.width));
+      if (Math.abs(want - TVH) > 4) { TVH = want; box.querySelector('svg').outerHTML = chartSvg(); hookTip(); }
+    }
+  }
 }
+let TVH = 200;
+window.addEventListener('resize', () => render());
 
 function handyTable() {
   if (!D.per_handy.length) return '<div class="sub">まだピッキングがありません</div>';
@@ -208,7 +231,7 @@ function series() {
 }
 let G = null;
 function chart() {
-  const w = 1000, h = TV ? 200 : 300, L = 48, R = 110, T = 14, B = 30, x0 = 7 * 60, x1 = 19 * 60;
+  const w = 1000, h = TV ? TVH : 300, L = 48, R = 110, T = 14, B = 30, x0 = 7 * 60, x1 = 19 * 60;
   const ymax = Math.max(D.counts.target, ...D.curve.map(p => p[1])) * 1.08 || 10;
   const X = m => L + (m - x0) / (x1 - x0) * (w - L - R), Y = v => h - B - v / ymax * (h - T - B);
   const S = series(); G = {X, Y, S, L, R, w, h, T, B, x0, x1};
@@ -241,8 +264,9 @@ function chart() {
         <rect id="hit" x="${L}" y="${T}" width="${w - L - R}" height="${h - T - B}" fill="transparent"/>`;
   const lg = S.filter(s => s.pts.length).map(s => `<span><i class="lg-line" style="border-color:var(${s.color})"></i>${s.name}</span>`).join('') +
     '<span><i class="lg-line" style="border-color:var(--ref);border-top-style:dashed"></i>今日出す件数</span><span><i class="lg-line" style="border-color:var(--ref);border-top-style:dotted"></i>理想のペース</span>';
-  return `<div class="legend">${lg}</div><div class="chartwrap"><svg viewBox="0 0 ${w} ${h}" role="img" aria-label="時間ごとの進み具合">${g}</svg><div class="tip" id="tip"></div></div>`;
+  return `<div class="legend">${lg}</div><div class="chartwrap"><svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="時間ごとの進み具合">${g}</svg><div class="tip" id="tip"></div></div>`;
 }
+function chartSvg() { const t = document.createElement('div'); t.innerHTML = chart(); return t.querySelector('svg').outerHTML; }
 function hookTip() {
   const svg = document.querySelector('.chartwrap svg'), hit = $('hit'), tip = $('tip'), cross = $('cross');
   if (!svg || !hit) return;
