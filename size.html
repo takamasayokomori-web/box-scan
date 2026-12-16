@@ -57,6 +57,10 @@ ul.list li.ns{opacity:.55} ul.list li.skip{opacity:.7}
 .alt{font-size:13px;color:var(--mut)}
 #form.inline{margin:6px 0 10px;border:2px solid #ffd814}
 #altBox{background:#fff7d6;border-radius:6px;padding:6px 10px;margin:6px 0;font-size:14px}
+ul.list li label.noimg{cursor:pointer;flex-direction:column;gap:2px;background:#f7f7f7}
+ul.list li label.noimg b{font-size:20px;line-height:1}
+ul.list li .phwrap{position:relative;flex:0 0 64px}
+ul.list li .phwrap small{position:absolute;left:0;right:0;bottom:0;background:rgba(0,0,0,.55);color:#fff;font-size:10px;text-align:center;border-radius:0 0 6px 6px}
 </style>
 </head>
 <body>
@@ -202,13 +206,16 @@ const done = jan => REC.some(r => r.jan === jan) || (item(jan) || {}).measured;
 function render() {
   const unsent = REC.filter(r => !r.sent).length;
   $('#cnt').textContent = `保存 ${REC.length} 件`;
-  $('#cntSub').textContent = unsent ? `未送信 ${unsent} 件（電波のよい所で「送信する」）` : (REC.length ? 'すべて送信済み' : '');
+  const phUn = PH.list.filter(p => !p.sent).length;
+  $('#cntSub').textContent = (unsent || phUn) ? `未送信 ${unsent} 件${phUn ? '・写真 ' + phUn + ' 枚' : ''}（電波のよい所で「送信する」）` : (REC.length ? 'すべて送信済み' : '');
   // 12/16 横森さん：行ごとに「測る」・画像・ほかのロケ。見つからない商品は「飛ばし」で後ろへ
   const SK = skips();
   const todo = LIST.filter(x => !done(x.jan)).sort((p, q) => (SK.includes(p.jan) - SK.includes(q.jan)));
   homeForm();
   $('#todo').innerHTML = todo.length ? todo.map(x => {
-    const img = x.img ? `<img class="th" loading="lazy" src="${esc(x.img.replace(/\._SL\d+_\./, '._SL200_.'))}" alt="">` : '<div class="noimg">画像なし</div>';
+    const img = x.img ? `<img class="th" loading="lazy" src="${esc(x.img.replace(/\._SL\d+_\./, '._SL200_.'))}" alt="">`
+      : PH.urls[x.jan] ? `<label class="phwrap noimg" data-photo="1"><img class="th" src="${PH.urls[x.jan]}" alt=""><small>撮影済</small></label>`
+      : '<label class="noimg" data-photo="1"><b>📷</b>写真を撮る</label>';
     const alt = (x.locs || []).filter(l => l[0] !== x.loc).map(l => `${esc(l[0])}（${l[1]}）`).join('・');
     const tags = (x.nostock ? '<span class="tag">在庫なし</span> ' : '') + (SK.includes(x.jan) ? '<span class="tag">見つからず</span> ' : '') + (x.prio ? '<span class="tag">優先</span>' : '');
     return `<li data-jan="${esc(x.jan)}" class="${x.nostock ? 'ns' : ''} ${SK.includes(x.jan) ? 'skip' : ''}">${img}<div class="nm"><span class="locbig">${esc(x.loc || 'ロケ不明')}</span> ${tags}<b>${esc(x.name)}</b><span>${esc(x.jan)}</span>${alt ? `<div class="alt">ほかのロケ：${alt}</div>` : ''}</div><button type="button" class="meas">測る</button></li>`;
@@ -289,11 +296,44 @@ async function liveScan(title, formats, onHit, cont) {
 }
 
 // 12/16：一覧の行を押せば、バーコードを読まずにその商品を開く
-$('#todo').addEventListener('click', e => { const li = e.target.closest('li[data-jan]'); if (!li || e.target.closest('#form')) return; say(''); open(li.dataset.jan, li); });
+$('#todo').addEventListener('click', e => {
+  const ph = e.target.closest('[data-photo]'); const li0 = e.target.closest('li[data-jan]');
+  if (ph && li0) { e.preventDefault(); photoJan = li0.dataset.jan; photoIn.click(); return; }
+  const li = li0; if (!li || e.target.closest('#form')) return; say(''); open(li.dataset.jan, li); });
 $('#liveBtn').addEventListener('click', () => liveScan('商品のバーコード', ['EAN-13', 'EAN-8', 'UPC-A', 'UPC-E'], async t => { say(''); open(t); return false; }, false));
 $('#janGo').addEventListener('click', () => { const j = $('#janIn').value.replace(/\D/g, ''); if (j.length < 8) { say('JAN は8桁か13桁です。', 'bad'); return; } $('#janIn').value = ''; open(j); });
 
 let cur = null, curLi = null;
+// 12/16 横森さん「画像なしをクリックしたら写真が撮れるように」：撮った写真は端末（IndexedDB）に置き、「送信する」でまとめて送る。白抜きは PC でまとめて
+const PH = { db: null, list: [], urls: {} };
+function phOpen() { return new Promise((ok, ng) => { if (PH.db) return ok(PH.db); const r = indexedDB.open('size-photos', 1);
+  r.onupgradeneeded = () => r.result.createObjectStore('p', {keyPath: 'pid'}); r.onsuccess = () => { PH.db = r.result; ok(PH.db); }; r.onerror = () => ng(r.error); }); }
+async function phAll() { const db = await phOpen(); return new Promise(ok => { const q = db.transaction('p').objectStore('p').getAll(); q.onsuccess = () => ok(q.result || []); q.onerror = () => ok([]); }); }
+async function phPut(x) { const db = await phOpen(); return new Promise(ok => { const t = db.transaction('p', 'readwrite'); t.objectStore('p').put(x); t.oncomplete = () => ok(); t.onerror = () => ok(); }); }
+async function phLoad() { PH.list = await phAll(); Object.values(PH.urls).forEach(u => URL.revokeObjectURL(u)); PH.urls = {};
+  PH.list.forEach(p => { PH.urls[p.jan] = URL.createObjectURL(p.blob); }); }
+// 長い辺 2000px・JPEG に縮めてから置く（Amazon の画像は 1000px 以上）
+async function shrink(file) {
+  const bmp = await createImageBitmap(file, {imageOrientation: 'from-image'});
+  const k = Math.min(1, 2000 / Math.max(bmp.width, bmp.height));
+  const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+  return new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.88));
+}
+const photoIn = document.createElement('input'); photoIn.type = 'file'; photoIn.accept = 'image/*'; photoIn.setAttribute('capture', 'environment'); photoIn.id = 'photoIn'; photoIn.style.display = 'none';
+document.body.appendChild(photoIn);
+let photoJan = null;
+photoIn.addEventListener('change', async () => {
+  const f = photoIn.files && photoIn.files[0]; photoIn.value = '';
+  if (!f || !photoJan) return;
+  try {
+    const blob = await shrink(f);
+    await phPut({pid: 'P' + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36), jan: photoJan, blob: blob,
+                 by: $('#by').value && $('#by').value !== '__add' ? $('#by').value : '', at: new Date().toISOString(), sent: ''});
+    await phLoad(); const j = photoJan; photoJan = null; render(); goNext(j);
+    say('写真を保存しました。「送信する」でまとめて送ります（白抜きは会社の PC でまとめて加工します）。', 'good');
+  } catch (e) { say('写真を保存できませんでした（' + (e.message || e) + '）', 'bad'); }
+});
 const skips = () => { try { return JSON.parse(localStorage.getItem('size-skip') || '[]'); } catch (e) { return []; } };
 // フォームを元の場所（一覧の外）に戻す。一覧を描き直すと中の要素は消えるため
 function homeForm() { const f = $('#form'); const h = $('#formHome'); if (f && h && f.parentNode !== h) { h.appendChild(f); f.classList.remove('inline'); } }
@@ -349,17 +389,33 @@ $('#saveBtn').addEventListener('click', () => {
 
 $('#sendBtn').addEventListener('click', async () => {
   const todo = REC.filter(r => !r.sent);
-  if (!todo.length) { say('送るデータはありません。', ''); return; }
+  await phLoad();
+  const phs = PH.list.filter(p => !p.sent);
+  if (!todo.length && !phs.length) { say('送るデータはありません。', ''); return; }
   say('送信しています…');
   try {
-    const r = await fetch(SEND_URL, { method: 'POST', body: JSON.stringify({ action: 'size', key: SEND_KEY, items: todo }) });
-    const j = await r.json();
-    if (!j.ok) throw new Error(j.error || '受け付けられませんでした');
-    const id = 'S' + Date.now().toString(36); todo.forEach(x => x.sent = id); saveRec(); render();
-    say(`送信しました（${todo.length} 件）。`, 'good');
-  } catch (e) { say('送信できませんでした（' + (e.message || e) + '）。電波のよい所でもう一度押してください。データは端末に残っています。', 'bad'); }
+    if (todo.length) {
+      const r = await fetch(SEND_URL, { method: 'POST', body: JSON.stringify({ action: 'size', key: SEND_KEY, items: todo }) });
+      const j = await r.json();
+      if (!j.ok) throw new Error(j.error || '受け付けられませんでした');
+      const id = 'S' + Date.now().toString(36); todo.forEach(x => x.sent = id); saveRec(); render();
+    }
+    // 写真は1枚ずつ（1回の通信を小さくして、途中で切れても続きから送れるように）
+    let n = 0;
+    for (const p of phs) {
+      say(`写真を送信しています（${n + 1} / ${phs.length}）…`);
+      const b64 = await new Promise(ok => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(',')[1]); fr.readAsDataURL(p.blob); });
+      const r = await fetch(SEND_URL, { method: 'POST', body: JSON.stringify({ action: 'photo', key: SEND_KEY, pid: p.pid, jan: p.jan, by: p.by, at: p.at, data: b64 }) });
+      const j = await r.json();
+      if (!j.ok && j.error === 'unknown action') { await phLoad(); render(); say(`寸法は送信しました（${todo.length} 件）。写真の受け口はまだ準備中なので、写真 ${phs.length - n} 枚は端末に残しています。`, ''); return; }
+      if (!j.ok) throw new Error('写真：' + (j.error || '受け付けられませんでした'));
+      p.sent = new Date().toISOString(); await phPut(p); n++;
+    }
+    await phLoad(); render();
+    say(`送信しました（寸法 ${todo.length} 件・写真 ${n} 枚）。${n ? '写真の白抜きは会社の PC でまとめて加工します。' : ''}`, 'good');
+  } catch (e) { await phLoad(); render(); say('送信できませんでした（' + (e.message || e) + '）。電波のよい所でもう一度押してください。データは端末に残っています。', 'bad'); }
 });
-render();
+phLoad().then(render).catch(() => render());
 }
 </script>
 </body>
