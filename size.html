@@ -193,7 +193,7 @@ function render() {
   $('#cnt').textContent = `保存 ${REC.length} 件`;
   $('#cntSub').textContent = unsent ? `未送信 ${unsent} 件（電波のよい所で「送信する」）` : (REC.length ? 'すべて送信済み' : '');
   const todo = LIST.filter(x => !done(x.jan)).slice(0, 80);
-  $('#todo').innerHTML = todo.length ? todo.map(x => `<li><div class="nm"><b>${esc(x.name)}</b><span>${esc(x.jan)}${x.loc ? '・' + esc(x.loc) : ''}</span></div>${x.prio ? '<span class="tag">優先</span>' : ''}</li>`).join('')
+  $('#todo').innerHTML = todo.length ? todo.map(x => `<li data-jan="${esc(x.jan)}" style="cursor:pointer"><div class="nm"><b>${esc(x.name)}</b><span>${esc(x.jan)}${x.loc ? '・' + esc(x.loc) : ''}</span></div>${x.prio ? '<span class="tag">優先</span>' : ''}</li>`).join('')
     : '<li class="note">' + (LIST.length ? '一覧の商品はすべて測りました。' : '一覧がまだ読めていません（合言葉入りのリンクで一度開いてください）。') + '</li>';
 }
 
@@ -269,6 +269,8 @@ async function liveScan(title, formats, onHit, cont) {
   tick();
 }
 
+// 12/16：一覧の行を押せば、バーコードを読まずにその商品を開く
+$('#todo').addEventListener('click', e => { const li = e.target.closest('li[data-jan]'); if (li) { say(''); open(li.dataset.jan); } });
 $('#liveBtn').addEventListener('click', () => liveScan('商品のバーコード', ['EAN-13', 'EAN-8', 'UPC-A', 'UPC-E'], async t => { say(''); open(t); return false; }, false));
 $('#janGo').addEventListener('click', () => { const j = $('#janIn').value.replace(/\D/g, ''); if (j.length < 8) { say('JAN は8桁か13桁です。', 'bad'); return; } $('#janIn').value = ''; open(j); });
 
