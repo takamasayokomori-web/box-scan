@@ -49,6 +49,14 @@ ul.list li .nm{flex:1}
 .hidden{display:none}
 .gauge { border: 2px solid #232f3e; border-radius: 10px; padding: 8px 10px 10px; margin-bottom: 6px; }
 .glab { font-weight: 700; margin: 8px 0 4px; }
+ul.list li img.th{width:64px;height:64px;object-fit:contain;background:#fff;border:1px solid var(--rule);border-radius:6px;flex:0 0 64px}
+ul.list li .noimg{width:64px;height:64px;flex:0 0 64px;border:1px dashed var(--rule);border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--mut)}
+ul.list li .meas{flex:0 0 auto;min-height:44px;padding:0 14px;border-radius:8px;border:0;background:#ffd814;font-weight:700;font-size:15px}
+ul.list li.ns{opacity:.55} ul.list li.skip{opacity:.7}
+.locbig{font-size:16px;font-weight:700;color:var(--ink,#111)}
+.alt{font-size:13px;color:var(--mut)}
+#form.inline{margin:6px 0 10px;border:2px solid #ffd814}
+#altBox{background:#fff7d6;border-radius:6px;padding:6px 10px;margin:6px 0;font-size:14px}
 </style>
 </head>
 <body>
@@ -67,9 +75,11 @@ ul.list li .nm{flex:1}
     <p id="status" role="status"></p>
   </div>
 
+  <div id="formHome"></div>
   <div class="box hidden" id="form">
     <div class="nm"><b id="fName">－</b><span id="fJan"></span></div>
     <div class="amz" id="fAmz"></div>
+    <div id="altBox" class="hidden"></div>
     <p class="note" style="margin:6px 0 10px">お客様に届く形（商品の箱・袋のまま）で測ってください。長さ・幅・高さは順不同。<b>測れないところは空のままで飛ばして大丈夫です</b>（どれか1つ入っていれば保存できます）。</p>
     <div class="gauge">
       <div class="note"><b>ゲージで見る（これだけで保存できます）</b></div>
@@ -96,6 +106,7 @@ ul.list li .nm{flex:1}
     <label class="f" style="margin-top:8px"><span>メモ（任意）</span><input id="vM" class="t" autocomplete="off"></label>
     <div class="row" style="margin-top:12px">
       <button type="button" id="cancel">やめる</button>
+      <button type="button" id="notFound">見つからない</button>
       <button type="button" class="pri" id="saveBtn">保存する</button>
     </div>
   </div>
@@ -110,7 +121,7 @@ ul.list li .nm{flex:1}
 
   <div class="box">
     <h2 style="font-size:18px">測ってほしい商品</h2>
-    <p class="note" style="margin:4px 0 0">上から順に。<span class="tag">優先</span> は Amazon に大きさが無いか、値があやしい商品です。商品を手に取ったら、バーコードを撮って開いてください。</p>
+    <p class="note" style="margin:4px 0 0">上から順に（ロケ順）。<span class="tag">優先</span> は Amazon に大きさが無いか、値があやしい商品。商品を手に取ったら行の「測る」を押してください。保存するとその場で次の商品に進みます。</p>
     <ul class="list" id="todo"></ul>
   </div>
 </main>
@@ -192,8 +203,16 @@ function render() {
   const unsent = REC.filter(r => !r.sent).length;
   $('#cnt').textContent = `保存 ${REC.length} 件`;
   $('#cntSub').textContent = unsent ? `未送信 ${unsent} 件（電波のよい所で「送信する」）` : (REC.length ? 'すべて送信済み' : '');
-  const todo = LIST.filter(x => !done(x.jan)).slice(0, 80);
-  $('#todo').innerHTML = todo.length ? todo.map(x => `<li data-jan="${esc(x.jan)}" style="cursor:pointer"><div class="nm"><b>${esc(x.name)}</b><span>${esc(x.jan)}${x.loc ? '・' + esc(x.loc) : ''}</span></div>${x.prio ? '<span class="tag">優先</span>' : ''}</li>`).join('')
+  // 12/16 横森さん：行ごとに「測る」・画像・ほかのロケ。見つからない商品は「飛ばし」で後ろへ
+  const SK = skips();
+  const todo = LIST.filter(x => !done(x.jan)).sort((p, q) => (SK.includes(p.jan) - SK.includes(q.jan)));
+  homeForm();
+  $('#todo').innerHTML = todo.length ? todo.map(x => {
+    const img = x.img ? `<img class="th" loading="lazy" src="${esc(x.img.replace(/\._SL\d+_\./, '._SL200_.'))}" alt="">` : '<div class="noimg">画像なし</div>';
+    const alt = (x.locs || []).filter(l => l[0] !== x.loc).map(l => `${esc(l[0])}（${l[1]}）`).join('・');
+    const tags = (x.nostock ? '<span class="tag">在庫なし</span> ' : '') + (SK.includes(x.jan) ? '<span class="tag">見つからず</span> ' : '') + (x.prio ? '<span class="tag">優先</span>' : '');
+    return `<li data-jan="${esc(x.jan)}" class="${x.nostock ? 'ns' : ''} ${SK.includes(x.jan) ? 'skip' : ''}">${img}<div class="nm"><span class="locbig">${esc(x.loc || 'ロケ不明')}</span> ${tags}<b>${esc(x.name)}</b><span>${esc(x.jan)}</span>${alt ? `<div class="alt">ほかのロケ：${alt}</div>` : ''}</div><button type="button" class="meas">測る</button></li>`;
+  }).join('')
     : '<li class="note">' + (LIST.length ? '一覧の商品はすべて測りました。' : '一覧がまだ読めていません（合言葉入りのリンクで一度開いてください）。') + '</li>';
 }
 
@@ -270,13 +289,16 @@ async function liveScan(title, formats, onHit, cont) {
 }
 
 // 12/16：一覧の行を押せば、バーコードを読まずにその商品を開く
-$('#todo').addEventListener('click', e => { const li = e.target.closest('li[data-jan]'); if (li) { say(''); open(li.dataset.jan); } });
+$('#todo').addEventListener('click', e => { const li = e.target.closest('li[data-jan]'); if (!li || e.target.closest('#form')) return; say(''); open(li.dataset.jan, li); });
 $('#liveBtn').addEventListener('click', () => liveScan('商品のバーコード', ['EAN-13', 'EAN-8', 'UPC-A', 'UPC-E'], async t => { say(''); open(t); return false; }, false));
 $('#janGo').addEventListener('click', () => { const j = $('#janIn').value.replace(/\D/g, ''); if (j.length < 8) { say('JAN は8桁か13桁です。', 'bad'); return; } $('#janIn').value = ''; open(j); });
 
-let cur = null;
-function open(jan) {
-  cur = jan; const it = item(jan);
+let cur = null, curLi = null;
+const skips = () => { try { return JSON.parse(localStorage.getItem('size-skip') || '[]'); } catch (e) { return []; } };
+// フォームを元の場所（一覧の外）に戻す。一覧を描き直すと中の要素は消えるため
+function homeForm() { const f = $('#form'); const h = $('#formHome'); if (f && h && f.parentNode !== h) { h.appendChild(f); f.classList.remove('inline'); } }
+function open(jan, li) {
+  cur = jan; curLi = li || null; const it = item(jan);
   $('#fName').textContent = it ? it.name : '一覧に無い商品（測って保存できます）';
   $('#fJan').textContent = jan + (it && it.loc ? '・' + it.loc : '');
   const a = it && it.amz;
@@ -285,9 +307,24 @@ function open(jan) {
   $('#vL').value = prev ? prev.l : ''; $('#vW').value = prev ? prev.w : ''; $('#vH').value = prev ? prev.h : ''; $('#vG').value = prev && prev.g !== '' ? prev.g : ''; $('#vM').value = '';
   document.querySelector('#gN input[value=""]').checked = true; document.querySelector('#gC input[value=""]').checked = true;
   if (prev) say('前に測った値を出しています。直すときは書き換えて保存してください。');
+  $('#altBox').classList.add('hidden');
+  if (curLi) { curLi.after($('#form')); $('#form').classList.add('inline'); } else homeForm();
   $('#form').classList.remove('hidden'); 
-  $('#form').scrollIntoView({behavior: 'smooth', block: 'start'});
+  $('#form').scrollIntoView({behavior: 'smooth', block: curLi ? 'nearest' : 'start'});
 }
+$('#notFound').addEventListener('click', () => {
+  const it = item(cur) || {}; const alt = (it.locs || []).filter(l => l[0] !== it.loc);
+  const box = $('#altBox'); box.classList.remove('hidden');
+  box.innerHTML = alt.length ? `<b>ほかのロケにもあります：</b>${alt.map(l => esc(l[0]) + '（' + l[1] + '個）').join('・')}<br>見つかったら測って保存。無ければもう一度「見つからない」で飛ばします。`
+                             : (it.nostock ? 'エアロジでは在庫なしです。飛ばしました。' : 'ほかのロケの登録はありません。飛ばしました（一覧の後ろに回します）。');
+  if (alt.length && !box.dataset.once) { box.dataset.once = '1'; return; }
+  delete box.dataset.once;
+  const sk = skips(); if (!sk.includes(cur)) { sk.push(cur); localStorage.setItem('size-skip', JSON.stringify(sk)); }
+  const nextJan = nextOf(cur); $('#form').classList.add('hidden'); cur = null; render(); goNext(nextJan);
+});
+// 次の行（今の行のすぐ下）を覚えて、描き直したあとそこへ寄せる
+function nextOf(jan) { const li = document.querySelector(`#todo li[data-jan="${CSS.escape(jan)}"]`); const n = li && li.nextElementSibling; return n && n.dataset ? n.dataset.jan : null; }
+function goNext(jan) { const li = jan && document.querySelector(`#todo li[data-jan="${CSS.escape(jan)}"]`); if (li) li.scrollIntoView({block: 'center'}); }
 $('#cancel').addEventListener('click', () => { $('#form').classList.add('hidden'); cur = null; say(''); });
 const num = s => { const v = String(s).replace(/[０-９．]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).replace(/[^\d.]/g, ''); return v === '' ? '' : Number(v); };
 $('#saveBtn').addEventListener('click', () => {
@@ -307,7 +344,7 @@ $('#saveBtn').addEventListener('click', () => {
   const neko = dimsIn.length === 3 && dimsIn[0] <= 30 && dimsIn[1] <= 21 && dimsIn[2] <= 2.5 && (g === '' || g <= 900);
   const shown = [dimsIn.length ? dimsIn.join(' × ') + ' cm' : '', g !== '' ? g + ' g' : '', slotV].filter(Boolean).join('・');
   say(`保存しました（${shown}）${neko ? '：ネコポスの大きさです' : ''}。次の商品を撮ってください。`, 'good');
-  cur = null; render();
+  const nextJan = nextOf(cur); cur = null; render(); goNext(nextJan);
 });
 
 $('#sendBtn').addEventListener('click', async () => {
