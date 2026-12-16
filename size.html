@@ -160,7 +160,10 @@ window.addEventListener('error', e => say('エラー：' + (e.message || e), 'ba
 window.addEventListener('unhandledrejection', e => say('エラー：' + ((e.reason && (e.reason.message || e.reason.name)) || e.reason), 'bad'));
 
 // 合言葉（鍵）はハコログPO と同じもの。#k= 付きのリンクで1回開けば端末に残る
-if (location.hash.startsWith('#k=')) { localStorage.setItem('box-key', decodeURIComponent(location.hash.slice(3))); history.replaceState(null, '', location.pathname); }
+// 12/16 アプリによっては「ブラウザで開く」で # 以降が落ちるので ?k= でも受ける
+{ const qk = new URLSearchParams(location.search).get('k');
+  if (location.hash.startsWith('#k=')) { localStorage.setItem('box-key', decodeURIComponent(location.hash.slice(3))); history.replaceState(null, '', location.pathname); }
+  else if (qk) { localStorage.setItem('box-key', qk); history.replaceState(null, '', location.pathname); } }
 const SEND_URL = 'https://script.google.com/macros/s/AKfycbwCR6Y3rWF5pzhwpN8HlKLkKyR5QpxT4s4vXaHBv3qtbxSgwu-xFGTn8arPLuav_1nH/exec';
 const SEND_KEY = 'bs-Qp4hyBakRIQz';
 const QKEY = 'size-rec-v1';
