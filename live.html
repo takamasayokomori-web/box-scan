@@ -40,6 +40,7 @@ header { display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; margi
 h1 { font-size: 26px; margin: 0; }
 .sub { color: var(--text-secondary); font-size: 15px; }
 .stale { color: var(--bad); font-weight: 700; }
+.clock { font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .tools { margin-left: auto; display: flex; gap: 8px; }
 button { font: inherit; font-size: 14px; border: 1px solid var(--line); background: var(--surface-1); color: var(--text-primary);
   border-radius: 8px; padding: 6px 12px; cursor: pointer; }
@@ -49,6 +50,7 @@ button { font: inherit; font-size: 14px; border: 1px solid var(--line); backgrou
 .tile .v { font-size: 54px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; margin-top: 4px; }
 .tile .d { font-size: 14px; color: var(--text-secondary); margin-top: 2px; }
 .sw { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+.tile.prog .v { color: var(--good); }
 .tile.rest { border: 2px solid var(--text-primary); }
 .bar { height: 10px; border-radius: 5px; background: var(--line); margin-top: 8px; overflow: hidden; }
 .bar > i { display: block; height: 100%; border-radius: 5px; }
@@ -84,17 +86,19 @@ h2 { font-size: 17px; margin: 0 0 10px; }
 }
 /* ?tv：現場の大きな画面用（遠くから見る・ハンディ別の件数とボタンは出さない）
    12/16 横森さん：倉庫のモニターでスクロールせずに全部見えるように。画面の高さ（vh）に合わせて文字を決め、グラフが残りの高さを埋める */
-.tv .tools, .tv .handycard, .tv .step { display: none; }
+.tv .tools, .tv .step { display: none; }
 .tv.viz-root { height: 100vh; min-height: 0; overflow: hidden; display: flex; flex-direction: column; padding: 1.6vh 1.6vw; }
 .tv header { margin-bottom: 1.2vh; flex: 0 0 auto; }
-.tv h1 { font-size: 4.4vh; } .tv .sub { font-size: 2.6vh; }
+.tv h1 { font-size: 4.4vh; } .tv .sub { font-size: 2.6vh; } .tv .clock { font-size: 4.4vh; }
 .tv #app { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 1.4vh; }
 .tv .tiles { gap: 1vw; flex: 0 0 auto; }
 .tv .tile { padding: 1.2vh 1vw; }
 .tv .tile .k { font-size: 2.6vh; } .tv .tile .v { font-size: 9.5vh; margin-top: 0; } .tv .tile .d { font-size: 2.2vh; }
 .tv .bar { height: 1vh; margin-top: .8vh; }
-.tv .pace { margin-top: 0; grid-template-columns: 1fr; flex: 0 0 auto; }
-.tv .pace > .card:first-child { display: grid; grid-template-columns: 1.15fr 1fr; gap: 1.6vw; align-items: center; padding: 1.4vh 1.2vw; }
+.tv .pace { margin-top: 0; grid-template-columns: 1.6fr 1fr; flex: 0 0 auto; }
+.tv .handycard { padding: 1.2vh 1vw; } .tv .handycard h2 { font-size: 2.4vh; margin-bottom: .6vh; }
+.tv .handycard table { font-size: 2.4vh; } .tv .handycard td, .tv .handycard th { padding: .4vh .6vw; }
+.tv .pace > .card:first-child { display: grid; grid-template-columns: 1fr 1fr; gap: 1.6vw; align-items: center; padding: 1.4vh 1.2vw; }
 .tv .msg { font-size: 4.2vh; padding: 1.4vh 1.2vw; } .tv .msg small { font-size: 2.5vh; }
 .tv .nums { margin-top: 0; grid-template-columns: repeat(2, 1fr); gap: 1.2vh 1.2vw; }
 .tv .nums b { font-size: 4.8vh; } .tv .nums div { font-size: 2vh; }
@@ -107,6 +111,7 @@ h2 { font-size: 17px; margin: 0 0 10px; }
 <div class="viz-root">
   <header>
     <h1 id="title">今日の出荷</h1>
+    <span class="clock" id="clock"></span>
     <span class="sub" id="made"></span>
     <div class="tools"><button id="theme" type="button">表示の明暗</button><button id="tbl" type="button">表で見る</button></div>
   </header>
@@ -165,41 +170,42 @@ function render() {
   const made = new Date(D.made), age = Math.round((now - made) / 60000);
   $('made').innerHTML = `更新 ${hhmm(made.getHours() * 60 + made.getMinutes())}（${age}分前）` +
     (age > 25 ? '　<span class="stale">データが古くなっています</span>' : '');
-  const done = c.packed != null ? c.packed : c.picked;          // 終わった数（照合を始めたら梱包済、それまではピッキング済）
-  const doneName = c.packed != null ? '梱包' : 'ピッキング';
+  // 12/16 横森さん：ピッキング済み＝梱包済み（ハンディで引いたらそのまま箱に入れる）。締めは最終集荷の 18:00
+  const done = c.picked, doneName = 'ピッキング・梱包';
   const rest = Math.max(c.target - done, 0);
   const endM = toMin(D.deadline), left = Math.max(endM - nowM, 0);
   const n = staff(), rate = D.rate;
-  const need = (n > 0 && left > 0) ? rest / (left / 60) / n : null;
-  const finM = (n > 0 && rate > 0) ? nowM + rest / (rate * n) * 60 : null;
+  const team = D.team_rate != null ? D.team_rate : (rate * n);     // 全体で1時間に何件（人数に頼らない）
+  const needTeam = left > 0 ? rest / (left / 60) : null;
+  const finM = team > 0 ? nowM + rest / team * 60 : null;
+  const need = needTeam != null && n > 0 ? needTeam / n : null;
   const pct = x => c.target ? Math.round(x / c.target * 100) : 0;
-
+  const clk = $('clock'); if (clk) clk.textContent = hhmm(nowM);
   let msg;
   if (rest === 0) msg = ['good', '✔', '今日の分はぜんぶ終わりました！', 'おつかれさまでした'];
-  else if (left === 0) msg = ['bad', '!', `締めの ${D.deadline} を過ぎました。あと ${rest} 件`, '集荷（18:00）に間に合うか、すぐ確認してください'];
+  else if (left === 0) msg = ['bad', '!', `最終集荷 ${D.deadline} を過ぎました。あと ${rest} 件`, '近くのセンターへの持ち込み（18:40〜18:45 申し込み）を確認してください'];
   else if (!finM) msg = ['warn', '…', `あと ${rest} 件`, 'ピッキングが始まると、終わる時刻の見込みが出ます'];
-  else if (finM <= endM - 15) msg = ['good', '✔', `このペースなら ${hhmm(finM)} に終わります`, `締め ${D.deadline} まで余裕あり。この調子でいきましょう`];
-  else if (finM <= endM) msg = ['warn', '▲', `ギリギリです（見込み ${hhmm(finM)}）`, `1人あたり 時速${need.toFixed(1)}件 で間に合います`];
-  else msg = ['bad', '!', `このままだと ${hhmm(finM)} までかかります`, `締め ${D.deadline} に間に合わせるには 1人あたり 時速${need ? need.toFixed(1) : '-'}件、または人を増やす必要があります`];
+  else if (finM <= endM - 15) msg = ['good', '✔', `このペースなら ${hhmm(finM)} に終わります`, `最終集荷 ${D.deadline} まで余裕あり。この調子でいきましょう`];
+  else if (finM <= endM) msg = ['warn', '▲', `ギリギリです（見込み ${hhmm(finM)}）`, `全体で時速${Math.ceil(needTeam)}件 出せば間に合います`];
+  else msg = ['bad', '!', `このままだと ${hhmm(finM)} までかかります`, `最終集荷 ${D.deadline} に間に合わせるには 全体で時速${needTeam ? Math.ceil(needTeam) : '-'}件（今 ${Math.round(team)}件）、人を増やすか作業を寄せてください`];
 
   const tile = (k, v, d, color, cls) => `<div class="tile ${cls || ''}"><div class="k">${color ? `<span class="sw" style="background:var(${color})"></span>` : ''}${k}</div>
     <div class="v">${v}</div><div class="d">${d}</div>${color ? `<div class="bar"><i style="width:${pct(typeof v === 'number' ? v : 0)}%;background:var(${color})"></i></div>` : ''}</div>`;
   let h = '<div class="tiles">' +
     tile('今日出す件数', c.target, [c.carry ? `うち前日の残り ${c.carry}件` : '', c.not_alloc ? `うち引当前 ${c.not_alloc}件` : ''].filter(Boolean).join('・') || 'ぜんぶ引当済み') +
     tile('送り状発行済', c.label, `${pct(c.label)}%`, '--series-2') +
-    tile('ピッキング済', c.picked, `${pct(c.picked)}%`, '--series-1') +
-    (c.packed != null ? tile('梱包済（照合済）', c.packed, `${pct(c.packed)}%`, '--series-3')
-                      : tile('梱包済', '—', '照合を始めると出ます')) +
-    tile(`残り（${doneName}）`, rest, `締め ${D.deadline} まで あと${Math.floor(left / 60)}時間${left % 60}分`, null, 'rest') +
+    tile('ピッキング・梱包済', c.picked, `${pct(c.picked)}%`, '--series-1') +
+    tile('進捗率', `${pct(done)}%`, `${done} / ${c.target} 件`, null, 'prog') +
+    tile(`残り`, rest, `最終集荷 ${D.deadline} まで あと${Math.floor(left / 60)}時間${left % 60}分`, null, 'rest') +
     '</div>';
   h += `<div class="pace"><div class="card"><div class="msg ${msg[0]}"><span>${msg[1]}</span><div>${msg[2]}<small>${msg[3]}</small></div></div>
     <div class="nums">
-      <div>人数（ハンディ）<b>${n}人</b><span class="step"><button type="button" onclick="setStaff(staff()-1)" aria-label="1人減らす">−</button><button type="button" onclick="setStaff(staff()+1)" aria-label="1人増やす">＋</button></span></div>
-      <div>1人あたりの時速（実績）<b>${rate ? rate.toFixed(1) : '-'}件</b>${D.rate_basis}</div>
-      <div>必要な時速（1人あたり）<b>${need != null ? need.toFixed(1) : '-'}件</b>${D.deadline}までに</div>
+      <div>全体の時速（${D.team_basis || D.rate_basis}）<b>${team ? Math.round(team) : '-'}件</b>1時間に終わる件数</div>
+      <div>必要な時速（全体）<b>${needTeam != null ? Math.ceil(needTeam) : '-'}件</b>${D.deadline}までに</div>
       <div>終わる見込み<b>${finM ? hhmm(finM) : '-'}</b>今のペースのまま</div>
+      <div>ハンディ（直近30分）<b>${n}台</b><span class="step"><button type="button" onclick="setStaff(staff()-1)" aria-label="1台減らす">−</button><button type="button" onclick="setStaff(staff()+1)" aria-label="1台増やす">＋</button></span>1台あたり 時速${D.rate_work != null ? D.rate_work : (rate ? rate.toFixed(1) : '-')}件</div>
     </div></div>
-    <div class="card handycard"><h2>ハンディごとのピッキング（今日）</h2>${handyTable()}</div></div>`;
+    <div class="card handycard"><h2>ハンディごと（今日・ピッキング＝梱包）</h2>${handyTable()}</div></div>`;
   h += `<div class="card chartcard" style="margin-top:12px"><h2>時間ごとの進み具合</h2>${showTable ? histTable() : chart()}</div>`;
   $('app').innerHTML = h;
   if (!showTable) hookTip();
@@ -216,10 +222,14 @@ let TVH = 200;
 window.addEventListener('resize', () => render());
 
 function handyTable() {
-  if (!D.per_handy.length) return '<div class="sub">まだピッキングがありません</div>';
-  const mx = Math.max(...D.per_handy.map(x => x[1]));
-  return '<table><tbody>' + D.per_handy.map(([k, v]) => `<tr><td>${k.replace('k-handy', 'ハンディ ')}${D.handies.includes(k) ? '　<span class="sub">作業中</span>' : ''}</td>
-    <td style="width:45%"><div class="bar" style="margin:0"><i style="width:${v / mx * 100}%;background:var(--series-1)"></i></div></td><td class="n">${v}件</td></tr>`).join('') + '</tbody></table>';
+  const rows = D.handy_rows || D.per_handy.map(([k, v]) => [k, v, null, 0]);
+  if (!rows.length) return '<div class="sub">まだピッキングがありません</div>';
+  const tot = rows.reduce((a, r) => a + r[1], 0);
+  const name = k => k.replace('k-handy', 'ハンディ ');
+  return '<table><thead><tr><th>ハンディ</th><th class="n" style="text-align:right">件数</th><th class="n" style="text-align:right">時間当たり</th></tr></thead><tbody>' +
+    rows.map(([k, v, r]) => `<tr><td>${name(k)}${D.handies.includes(k) ? '　<span class="sub">作業中</span>' : ''}</td><td class="n">${v}件</td><td class="n">${r != null ? r + '件' : '-'}</td></tr>`).join('') +
+    `<tr><td><b>合計</b></td><td class="n"><b>${tot}件</b></td><td class="n"><b>${D.rate_work != null ? D.rate_work + '件' : '-'}</b></td></tr></tbody></table>` +
+    '<div class="sub" style="font-size:.8em;margin-top:4px">時間当たり＝ピッキングしていた時間（10分ごと）で割った件数</div>';
 }
 
 // 線：ピッキング済（WMS操作ログから10分ごと）、送り状・梱包済（10分ごとの取得の記録）。目安の線：今日出す件数と、始業→締めの理想ペース
@@ -247,7 +257,7 @@ function chart() {
         <text x="${L + 6}" y="${Y(tg) - 6}" fill="var(--text-secondary)" font-size="12">今日出す ${tg}</text>
         <line x1="${X(s0)}" y1="${Y(0)}" x2="${X(e0)}" y2="${Y(tg)}" stroke="var(--ref)" stroke-width="1" stroke-dasharray="2 4"/>
         <line x1="${X(e0)}" x2="${X(e0)}" y1="${T}" y2="${h - B}" stroke="var(--ref)" stroke-width="1"/>
-        <text x="${X(e0) + 4}" y="${T + 10}" fill="var(--text-secondary)" font-size="12">締め ${D.deadline}</text>`;
+        <text x="${X(e0) + 4}" y="${T + 10}" fill="var(--text-secondary)" font-size="12">最終集荷 ${D.deadline}</text>`;
   const now = new Date(), nm = now.getHours() * 60 + now.getMinutes();
   if (nm > x0 && nm < x1) g += `<line x1="${X(nm)}" x2="${X(nm)}" y1="${T}" y2="${h - B}" stroke="var(--text-primary)" stroke-width="1" opacity=".25"/>`;
   const labels = [];
@@ -291,7 +301,8 @@ function histTable() {
   return `<table><thead><tr><th>時刻</th><th>今日出す</th><th>送り状</th><th>ピッキング済</th><th>梱包済</th></tr></thead><tbody>${rows || '<tr><td colspan="5">まだ記録がありません</td></tr>'}</tbody></table>`;
 }
 load(); setInterval(load, 60000);          // データは1分ごとに見に行く（中身は10分ごとに作り直される）
-setInterval(render, 30000);                // 残り時間・見込みは30秒ごとに計算し直す
+setInterval(render, 30000);
+setInterval(() => { const c = $('clock'); if (c) { const d = new Date(); c.textContent = hhmm(d.getHours() * 60 + d.getMinutes()); } }, 5000);                // 残り時間・見込みは30秒ごとに計算し直す
 </script>
 </body>
 </html>
