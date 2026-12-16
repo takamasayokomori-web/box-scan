@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>今日の出荷</title>
+<title>Haco-Logi Live</title>
 <style>
 .viz-root {
   color-scheme: light;
@@ -136,7 +136,7 @@ let D = null, lastMade = '';
 
 async function load() {
   const k = localStorage.getItem('box-key');
-  if (!k) { $('app').innerHTML = '<div class="empty">合言葉のリンク（#k=…）を1回開いてください（ハコログと同じリンクで大丈夫です）</div>'; return; }
+  if (!k) { $('app').innerHTML = '<div class="empty">合言葉のリンク（#k=…）を1回開いてください（Haco-Logi と同じリンクで大丈夫です）</div>'; return; }
   try {
     const r = await fetch('live.enc?t=' + Date.now(), {cache: 'no-store'}); if (!r.ok) throw new Error(r.status);
     const e = await r.json();
