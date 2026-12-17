@@ -305,6 +305,8 @@ $('#todo').addEventListener('click', e => {
   if (ph && li0) { e.preventDefault(); photoJan = li0.dataset.jan; photoIn.click(); return; }
   const li = li0; if (!li || e.target.closest('#form')) return; say(''); open(li.dataset.jan, li); });
 $('#liveBtn').addEventListener('click', () => liveScan('商品のバーコード', ['EAN-13', 'EAN-8', 'UPC-A', 'UPC-E'], async t => { say(''); open(t); return false; }, false));
+// 12/17 横森さん：エアロジのハンディで測る。スキャナは JAN の後に Enter を送るので、Enter で開く
+$('#janIn').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('#janGo').click(); } });
 $('#janGo').addEventListener('click', () => { const j = $('#janIn').value.replace(/\D/g, ''); if (j.length < 8) { say('JAN は8桁か13桁です。', 'bad'); return; } $('#janIn').value = ''; open(j); });
 
 let cur = null, curLi = null;
