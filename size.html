@@ -56,6 +56,8 @@ ul.list li.ns{opacity:.55} ul.list li.skip{opacity:.7}
 .locbig{font-size:16px;font-weight:700;color:var(--ink,#111)}
 .alt{font-size:13px;color:var(--mut)}
 #form.inline{margin:6px 0 10px;border:2px solid #ffd814}
+#fGone{background:#fde8ec;color:var(--red);border-radius:6px;padding:8px 10px;margin:6px 0;font-size:15px;font-weight:700}
+#listUpd{margin:6px 0 0;font-size:13px}
 #altBox{background:#fff7d6;border-radius:6px;padding:6px 10px;margin:6px 0;font-size:14px}
 ul.list li label.noimg{cursor:pointer;flex-direction:column;gap:2px;background:#f7f7f7}
 ul.list li label.noimg b{font-size:20px;line-height:1}
@@ -82,6 +84,7 @@ ul.list li .phwrap small{position:absolute;left:0;right:0;bottom:0;background:rg
   <div id="formHome"></div>
   <div class="box hidden" id="form">
     <div class="nm"><b id="fName">－</b><span id="fJan"></span></div>
+    <div id="fGone" class="hidden"></div>
     <div class="amz" id="fAmz"></div>
     <div id="altBox" class="hidden"></div>
     <p class="note" style="margin:6px 0 10px">お客様に届く形（商品の箱・袋のまま）で測ってください。長さ・幅・高さは順不同。<b>測れないところは空のままで飛ばして大丈夫です</b>（どれか1つ入っていれば保存できます）。</p>
@@ -127,6 +130,7 @@ ul.list li .phwrap small{position:absolute;left:0;right:0;bottom:0;background:rg
   <div class="box">
     <h2 style="font-size:18px">測ってほしい商品</h2>
     <p class="note" style="margin:4px 0 0">上から順に（ロケ順）。<span class="tag">優先</span> は Amazon に大きさが無いか、値があやしい商品。商品を手に取ったら行の「測る」を押してください。保存するとその場で次の商品に進みます。</p>
+    <div class="note" id="listUpd"></div>
     <ul class="list" id="todo"></ul>
   </div>
 </main>
@@ -207,25 +211,82 @@ $('#by').addEventListener('change', () => {
 });
 
 // 測ってほしい商品の一覧（size.enc・暗号化）を取る
-(async () => {
+// 12/17 現場「複数の端末で採寸すると、ほかの端末で測った商品が一覧に残ったまま」：開いたときだけ読んでいたので、
+// 60秒ごとと画面に戻ったときに読み直す。外れた商品は一覧から消す（入力中の商品は消さずに注意を出す）
+let GONE = {};                 // 読み直しで一覧から外れた商品（入力中の商品の名前を残す）
+let pendingRender = false, loading = false, lastLoad = 0, listMade = '', lastMade = '';
+const hm = d => String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+const mine = jan => REC.some(r => r.jan === jan);
+const formOpen = () => cur && !$('#form').classList.contains('hidden');
+function warnGone() {
+  if (!cur || mine(cur) || LIST.some(x => x.jan === cur) || !GONE[cur]) { $('#fGone').classList.add('hidden'); return false; }
+  $('#fGone').textContent = 'この商品はほかの端末で測り済みです（一覧から外れました）。測り直さなくて大丈夫です。「やめる」で閉じてください（保存すると、この値で上書きします）。';
+  $('#fGone').classList.remove('hidden');
+  return true;
+}
+// 一覧を描き直しても、見ていた場所がずれないようにする
+function renderKeep() {
+  const lis = [...document.querySelectorAll('#todo li[data-jan]')];
+  const i = lis.findIndex(li => li.getBoundingClientRect().bottom > 0);
+  const anchors = i < 0 ? [] : lis.slice(i).map(li => [li.dataset.jan, li.getBoundingClientRect().top]);
+  render();
+  for (const [jan, top] of anchors) {
+    const li = document.querySelector(`#todo li[data-jan="${CSS.escape(jan)}"]`);
+    if (li) { window.scrollBy(0, li.getBoundingClientRect().top - top); break; }
+  }
+}
+async function loadList(bg) {
   const k = localStorage.getItem('box-key');
-  if (!k) { say('合言葉のリンク（Haco-Logi PO と同じもの）を一度開いてください。測るだけならこのままでも使えます。'); return; }
+  if (!k) { if (!bg) say('合言葉のリンク（Haco-Logi PO と同じもの）を一度開いてください。測るだけならこのままでも使えます。'); return; }
+  if (loading) return; loading = true;
+  // 12/17 見直し：電波の悪い所で fetch が返ってこないと loading のまま二度と読み直さなくなるので、20秒で打ち切る
+  const ac = window.AbortController ? new AbortController() : null; const to = ac && setTimeout(() => ac.abort(), 20000);
   try {
-    const r = await fetch('size.enc?t=' + Date.now(), {cache: 'no-store'}); if (!r.ok) return;
+    const r = await fetch('size.enc?t=' + Date.now(), ac ? {cache: 'no-store', signal: ac.signal} : {cache: 'no-store'}); if (!r.ok) throw new Error('HTTP ' + r.status);
     const e = await r.json();
+    // 12/17 見直し：配信の途中で古い size.enc が返ってきたら使わない（ほかの端末で測った商品が一覧に戻らないように）
+    if (bg && e.made && lastMade && e.made < lastMade) { lastLoad = Date.now(); return; }
     const b = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
     const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(k), 'PBKDF2', false, ['deriveKey']);
     const key = await crypto.subtle.deriveKey({name: 'PBKDF2', salt: b(e.salt), iterations: e.iter, hash: 'SHA-256'}, base, {name: 'AES-GCM', length: 256}, false, ['decrypt']);
     const j = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name: 'AES-GCM', iv: b(e.iv)}, key, b(e.ct))));
-    LIST = j.items || []; localStorage.setItem('size-list', JSON.stringify(LIST));
-    $('#dataName').textContent = '一覧：' + (j.name || '') + '（' + LIST.length + ' 商品）';
-    render();
-  } catch (err) { say('一覧を開けませんでした（合言葉のリンクを開き直してください）。測って保存はできます。', 'bad'); }
-})();
+    const items = j.items || [];
+    const nj = new Set(items.map(x => x.jan));
+    const gone = bg ? LIST.filter(x => !nj.has(x.jan)) : [];
+    gone.forEach(x => { GONE[x.jan] = x; });
+    const more = JSON.stringify(items) !== JSON.stringify(LIST.filter(x => nj.has(x.jan)));   // 増えた・中身や順が変わった
+    LIST = items; localStorage.setItem('size-list', JSON.stringify(LIST));
+    listMade = j.name || ''; lastLoad = Date.now(); if (e.made) lastMade = e.made;
+    $('#dataName').textContent = '一覧：' + listMade + '（' + LIST.length + ' 商品）';
+    $('#listUpd').textContent = '一覧の更新：' + hm(new Date()) + '（1分ごとに読み直します）';
+    if (!bg) { render(); return; }
+    const others = gone.filter(x => !mine(x.jan));
+    if (formOpen()) {
+      // 測っている途中の人の邪魔をしない：外れた行だけ消し（入力中の行は残す）、増えた分はフォームを閉じてから描く
+      gone.forEach(x => { if (x.jan !== cur) { const li = document.querySelector(`#todo li[data-jan="${CSS.escape(x.jan)}"]`); if (li) li.remove(); } });
+      if (more) pendingRender = true;
+      if (warnGone()) say('入力中の商品は、ほかの端末で測り済みです。', 'bad');
+    } else if (gone.length || more) {
+      renderKeep();
+    }
+    if (others.length && !$('#status').textContent) say(`ほかの端末で測った ${others.length} 商品を一覧から外しました。`);
+  } catch (err) {
+    if (!bg) say('一覧を開けませんでした（合言葉のリンクを開き直してください）。測って保存はできます。', 'bad');
+    else $('#listUpd').textContent = '一覧の更新：' + (lastLoad ? hm(new Date(lastLoad)) : '－') + '（読み直せませんでした。電波のよい所で自動でやり直します）';
+  } finally { loading = false; if (to) clearTimeout(to); }
+}
+loadList(false);
+setInterval(() => { if (document.visibilityState === 'visible') loadList(true); }, 60000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Date.now() - lastLoad > 15000) loadList(true); });
+window.addEventListener('pageshow', e => { if (e.persisted) loadList(true); });
+window.addEventListener('online', () => loadList(true));
 
-const item = jan => LIST.find(x => x.jan === jan);
-const done = jan => REC.some(r => r.jan === jan) || (item(jan) || {}).measured;
+const item = jan => LIST.find(x => x.jan === jan) || GONE[jan];
+// 自分が保存した商品は、その日のあいだ（と送る前）は一覧に出さない。翌日以降は PC 側の一覧（測り済みは外れる）に任せる
+const today = () => new Date().toLocaleDateString('ja-JP');
+const done = jan => REC.some(r => r.jan === jan && (!r.sent || String(r.at || '').startsWith(today()))) || (item(jan) || {}).measured;
 function render() {
+  pendingRender = false;
   const unsent = REC.filter(r => !r.sent).length;
   $('#cnt').textContent = `保存 ${REC.length} 件`;
   const phUn = PH.list.filter(p => !p.sent).length;
@@ -372,6 +433,7 @@ function open(jan, li) {
   document.querySelector('#gN input[value=""]').checked = true; document.querySelector('#gC input[value=""]').checked = true;
   if (prev) say('前に測った値を出しています。直すときは書き換えて保存してください。');
   $('#altBox').classList.add('hidden');
+  if (warnGone()) say('この商品はほかの端末で測り済みです。', 'bad');
   if (curLi) { curLi.after($('#form')); $('#form').classList.add('inline'); } else homeForm();
   $('#form').classList.remove('hidden'); 
   $('#form').scrollIntoView({behavior: 'smooth', block: curLi ? 'nearest' : 'start'});
@@ -389,7 +451,11 @@ $('#notFound').addEventListener('click', () => {
 // 次の行（今の行のすぐ下）を覚えて、描き直したあとそこへ寄せる
 function nextOf(jan) { const li = document.querySelector(`#todo li[data-jan="${CSS.escape(jan)}"]`); const n = li && li.nextElementSibling; return n && n.dataset ? n.dataset.jan : null; }
 function goNext(jan) { const li = jan && document.querySelector(`#todo li[data-jan="${CSS.escape(jan)}"]`); if (li) li.scrollIntoView({block: 'center'}); }
-$('#cancel').addEventListener('click', () => { $('#form').classList.add('hidden'); cur = null; say(''); });
+$('#cancel').addEventListener('click', () => {
+  const stale = cur && !LIST.some(x => x.jan === cur) && document.querySelector(`#todo li[data-jan="${CSS.escape(cur)}"]`);
+  $('#form').classList.add('hidden'); $('#fGone').classList.add('hidden'); cur = null; say('');
+  if (pendingRender || stale) renderKeep();   // 入力中に外れた行・増えた商品を、閉じたところで反映
+});
 const num = s => { const v = String(s).replace(/[０-９．]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).replace(/[^\d.]/g, ''); return v === '' ? '' : Number(v); };
 $('#saveBtn').addEventListener('click', () => {
   const l = num($('#vL').value), w = num($('#vW').value), h = num($('#vH').value), g = num($('#vG').value);
