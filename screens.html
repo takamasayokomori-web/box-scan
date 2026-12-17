@@ -59,6 +59,11 @@ dd { margin: 0; font-variant-numeric: tabular-nums; }
 .empty { text-align: center; color: var(--text-secondary); padding: 40px; }
 .banner { background: var(--bad-bg); color: var(--bad); font-weight: 700; margin-bottom: 12px; }
 .banner:empty { display: none; }
+/* 12/17 横森さん「ディスプレイの画面に映ってるのを分割で表示させたい」：各 TV が出しているページを縮小して映す */
+.pv { position: relative; width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); }
+.pv iframe { position: absolute; top: 0; left: 0; border: 0; transform-origin: 0 0; pointer-events: none; background: #fff; }
+.pv .pvmsg { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #9c9c9c; font-size: 15px; }
+.cards.big { grid-template-columns: repeat(auto-fill, minmax(560px, 1fr)); }
 .note { font-size: 13px; color: var(--text-secondary); margin-top: 14px; line-height: 1.6; }
 </style>
 </head>
@@ -67,12 +72,12 @@ dd { margin: 0; font-variant-numeric: tabular-nums; }
   <header>
     <h1>画面の管理</h1>
     <span class="sub" id="read"></span>
-    <div class="tools"><button id="theme" type="button">表示の明暗</button><button id="now" type="button">今すぐ読み直す</button></div>
+    <div class="tools"><button id="size" type="button">大きく並べる</button><button id="theme" type="button">表示の明暗</button><button id="now" type="button">今すぐ読み直す</button></div>
   </header>
   <div class="banner" id="banner"></div>
   <div id="app"><div class="empty">読み込み中…</div></div>
   <div class="note">TV の画面は20秒ごとに知らせてきます。切り替えの指示は、TV の次の知らせ（20秒以内）で届きます。
-    画面そのものの撮影はしていません（分かるのは、どのページを出しているかと、止まっていないかだけです）。</div>
+    画面の絵は、TV が出しているのと同じページをこの PC でも開いて縮小して映したものです（TV の画面そのものを撮影しているわけではありません）。</div>
 </div>
 <script>
 // 合言葉は Haco-Logi のほかのページと同じ（#k=… 付きのリンクを1回開けば端末に入る）。?k= / ?k-合言葉 でも受ける
@@ -98,6 +103,8 @@ $('theme').onclick = () => {
 const SEND_URL = 'https://script.google.com/macros/s/AKfycbwCR6Y3rWF5pzhwpN8HlKLkKyR5QpxT4s4vXaHBv3qtbxSgwu-xFGTn8arPLuav_1nH/exec';
 // TV に出せるページ（screen.html・受け口と同じ鍵。名前の出るページは入れない）
 const PAGES = {'live-tv': 'Live（大画面）', 'live': 'Live', 'blank': '何も出さない（黒い画面）'};
+// 縮小して映すページ（screen.html の PAGES と同じ）
+const PAGE_URL = {'live-tv': 'live.html?tv', 'live': 'live.html', 'blank': ''};
 const LIST_MS = 15000;
 let RK = null;
 async function rk() {
@@ -156,6 +163,7 @@ function build() {
     app.innerHTML = '<div class="cards" data-names="' + esc(names.join(',')) + '">' + names.map(n => `
       <div class="card" data-s="${esc(n)}">
         <h2>${esc(n)}</h2><div class="place"></div>
+        <div class="pv"><div class="pvmsg">まだ知らせがありません</div></div>
         <div class="state"></div>
         <dl><dt>出しているページ</dt><dd class="pg"></dd><dt>最終の知らせ</dt><dd class="lt"></dd><dt>入れ物の版</dt><dd class="vr"></dd></dl>
         <div class="ctl"><label>表示を切り替える</label>
@@ -171,6 +179,7 @@ function build() {
       if (s && Object.prototype.hasOwnProperty.call(PAGES, s.page)) c.querySelector('.sel').value = s.page;
     });
   }
+  applyBig();
   tick();
 }
 
@@ -189,6 +198,7 @@ function tick() {
     else if (age <= 180) { st.className = 'state warn'; st.innerHTML = '遅れています<small>知らせが ' + ago(age) + ' から来ていません</small>'; }
     else { st.className = 'state bad'; st.innerHTML = '止まっています<small>Fire TV の電源・Wi-Fi・Silk を確かめてください</small>'; }
     c.querySelector('.pg').textContent = pageName(s.page);
+    preview(c, s, age);
     c.querySelector('.lt').textContent = lt ? String(s.last).slice(11, 19) + '（' + ago(age) + '）' : '—';
     c.querySelector('.vr').textContent = (s.ver || '—') + (s.wh ? '・' + s.wh.replace('x', '×') : '');
     const pd = c.querySelector('.pend'), lo = LOCAL[s.screen];
@@ -215,6 +225,30 @@ async function send(name, what) {
   }
 }
 
+// 各カードの縮小画面。TV が知らせてきたページと画面の大きさ（w×h）で、同じページを開いて縮める
+function preview(c, s, age) {
+  const pv = c.querySelector('.pv'); if (!pv) return;
+  const m = String(s.wh || '').match(/(\d+)x(\d+)/);
+  const w = m ? +m[1] : 1920, h = m ? +m[2] : 1080;
+  pv.style.aspectRatio = w + ' / ' + h;
+  // TV からまだ知らせが無いときは、TV が最初に出すページ（Live 大画面）を映しておく
+  const page = Object.prototype.hasOwnProperty.call(PAGE_URL, s.page) ? s.page : 'live-tv';
+  const want = page && PAGE_URL[page] ? PAGE_URL[page] : '';
+  const key = page + '|' + w + 'x' + h;
+  if (pv.dataset.key !== key) {
+    pv.dataset.key = key;
+    if (!page) pv.innerHTML = '<div class="pvmsg">まだ知らせがありません</div>';
+    else if (!want) pv.innerHTML = '<div class="pvmsg">黒い画面（何も出していません）</div>';
+    else pv.innerHTML = '<iframe title="' + esc(s.screen) + ' の画面" loading="lazy" tabindex="-1" src="' + want + '"></iframe>';
+  }
+  const fr = pv.querySelector('iframe');
+  if (fr) { fr.style.width = w + 'px'; fr.style.height = h + 'px'; fr.style.transform = 'scale(' + (pv.clientWidth / w) + ')'; }
+  pv.style.opacity = age != null && age > 180 ? '.45' : '1';   // 止まっている TV の絵は薄く
+}
+window.addEventListener('resize', () => { if (L) tick(); });
+try { if (localStorage.getItem('screens-big') === '1') document.documentElement.dataset.big = '1'; } catch (e) {}
+function applyBig() { const w = document.querySelector('.cards'); if (w) w.classList.toggle('big', document.documentElement.dataset.big === '1'); $('size').textContent = document.documentElement.dataset.big === '1' ? '小さく並べる' : '大きく並べる'; }
+$('size').onclick = () => { const b = document.documentElement.dataset.big === '1' ? '' : '1'; document.documentElement.dataset.big = b; try { localStorage.setItem('screens-big', b); } catch (e) {} applyBig(); tick(); };
 $('now').onclick = load;
 load();
 setInterval(load, LIST_MS);
