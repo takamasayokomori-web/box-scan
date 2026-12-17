@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Haco-Logi Screens</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-0: #f4f4f2; --surface-1: #ffffff; --line: #e2e2de;
+  --text-primary: #191919; --text-secondary: #666666; --accent: #257de0;
+  --good: #0a7d24; --good-bg: #e6f4e9; --warn: #a35d00; --warn-bg: #fdf1dc; --bad: #b42318; --bad-bg: #fdecea;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) .viz-root {
+    color-scheme: dark;
+    --surface-0: #111111; --surface-1: #191919; --line: #2e2e2e;
+    --text-primary: #efefef; --text-secondary: #9c9c9c; --accent: #338ced;
+    --good: #4cc26a; --good-bg: #13301b; --warn: #e8a33b; --warn-bg: #33270f; --bad: #f07167; --bad-bg: #3a1714;
+  }
+}
+:root[data-theme="dark"] .viz-root {
+  color-scheme: dark;
+  --surface-0: #111111; --surface-1: #191919; --line: #2e2e2e;
+  --text-primary: #efefef; --text-secondary: #9c9c9c; --accent: #338ced;
+  --good: #4cc26a; --good-bg: #13301b; --warn: #e8a33b; --warn-bg: #33270f; --bad: #f07167; --bad-bg: #3a1714;
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+.viz-root { background: var(--surface-0); color: var(--text-primary); min-height: 100vh;
+  font-family: "Noto Sans JP", "Hiragino Sans", "Yu Gothic UI", sans-serif; padding: 16px 20px 28px; }
+header { display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; margin-bottom: 14px; }
+h1 { font-size: 26px; margin: 0; }
+.sub { color: var(--text-secondary); font-size: 14px; font-variant-numeric: tabular-nums; }
+.tools { margin-left: auto; display: flex; gap: 8px; }
+button, select { font: inherit; font-size: 14px; border: 1px solid var(--line); background: var(--surface-1); color: var(--text-primary);
+  border-radius: 8px; padding: 6px 12px; cursor: pointer; }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+button:disabled { opacity: .5; cursor: default; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 12px; }
+.card { background: var(--surface-1); border-radius: 14px; padding: 16px; border: 1px solid var(--line); display: flex; flex-direction: column; gap: 10px; }
+.card h2 { font-size: 22px; margin: 0; display: flex; align-items: center; gap: 10px; }
+.place { font-size: 13px; color: var(--text-secondary); }
+.state { border-radius: 10px; padding: 10px 12px; font-size: 18px; font-weight: 700; }
+.state small { display: block; font-size: 13px; font-weight: 400; margin-top: 2px; color: var(--text-primary); }
+.state.good { background: var(--good-bg); color: var(--good); }
+.state.warn { background: var(--warn-bg); color: var(--warn); }
+.state.bad { background: var(--bad-bg); color: var(--bad); }
+dl { display: grid; grid-template-columns: 8em 1fr; gap: 4px 10px; margin: 0; font-size: 15px; }
+dt { color: var(--text-secondary); }
+dd { margin: 0; font-variant-numeric: tabular-nums; }
+.ctl { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; border-top: 1px solid var(--line); padding-top: 10px; }
+.ctl label { font-size: 13px; color: var(--text-secondary); }
+.pend { font-size: 14px; color: var(--warn); font-weight: 700; }
+.pend.err { color: var(--bad); }
+.pend:empty { display: none; }
+.empty, .banner { padding: 18px; border-radius: 12px; font-size: 16px; }
+.empty { text-align: center; color: var(--text-secondary); padding: 40px; }
+.banner { background: var(--bad-bg); color: var(--bad); font-weight: 700; margin-bottom: 12px; }
+.banner:empty { display: none; }
+.note { font-size: 13px; color: var(--text-secondary); margin-top: 14px; line-height: 1.6; }
+</style>
+</head>
+<body>
+<div class="viz-root">
+  <header>
+    <h1>画面の管理</h1>
+    <span class="sub" id="read"></span>
+    <div class="tools"><button id="theme" type="button">表示の明暗</button><button id="now" type="button">今すぐ読み直す</button></div>
+  </header>
+  <div class="banner" id="banner"></div>
+  <div id="app"><div class="empty">読み込み中…</div></div>
+  <div class="note">TV の画面は20秒ごとに知らせてきます。切り替えの指示は、TV の次の知らせ（20秒以内）で届きます。
+    画面そのものの撮影はしていません（分かるのは、どのページを出しているかと、止まっていないかだけです）。</div>
+</div>
+<script>
+// 合言葉は Haco-Logi のほかのページと同じ（#k=… 付きのリンクを1回開けば端末に入る）。?k= / ?k-合言葉 でも受ける
+let MEMKEY = '';
+function getKey() { try { return localStorage.getItem('box-key') || MEMKEY; } catch (e) { return MEMKEY; } }
+(() => {
+  const qs = new URLSearchParams(location.search);
+  const raw = (location.search.match(/[?&]k[-:~.]([A-Za-z0-9_\-]{12,})/) || [])[1] || '';
+  const k = location.hash.startsWith('#k=') ? decodeURIComponent(location.hash.slice(3)) : (qs.get('k') || raw);
+  if (!k) return;
+  MEMKEY = k;
+  let saved = false;
+  try { localStorage.setItem('box-key', k); saved = localStorage.getItem('box-key') === k; } catch (e) {}
+  if (saved) { qs.delete('k'); [...qs.keys()].filter(x => /^k[-:~.]/.test(x)).forEach(x => qs.delete(x)); const q = qs.toString().replace(/=(&|$)/g, '$1'); history.replaceState(null, '', location.pathname + (q ? '?' + q : '')); }
+})();
+const $ = id => document.getElementById(id);
+try { const th = localStorage.getItem('live-theme'); if (th) document.documentElement.dataset.theme = th; } catch (e) {}
+$('theme').onclick = () => {
+  const dark = getComputedStyle(document.querySelector('.viz-root')).colorScheme === 'dark';
+  document.documentElement.dataset.theme = dark ? 'light' : 'dark'; try { localStorage.setItem('live-theme', dark ? 'light' : 'dark'); } catch (e) {}
+};
+
+const SEND_URL = 'https://script.google.com/macros/s/AKfycbwCR6Y3rWF5pzhwpN8HlKLkKyR5QpxT4s4vXaHBv3qtbxSgwu-xFGTn8arPLuav_1nH/exec';
+// TV に出せるページ（screen.html・受け口と同じ鍵。名前の出るページは入れない）
+const PAGES = {'live-tv': 'Live（大画面）', 'live': 'Live', 'blank': '何も出さない（黒い画面）'};
+const LIST_MS = 15000;
+let RK = null;
+async function rk() {
+  if (RK) return RK;
+  const k = getKey(); if (!k) return null;
+  const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('haco-logi-read:' + k));
+  return RK = [...new Uint8Array(h)].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+async function post(body, ms) {
+  const ac = new AbortController(), t = setTimeout(() => ac.abort(), ms || 15000);
+  try {
+    const r = await fetch(SEND_URL, {method: 'POST', body: JSON.stringify(Object.assign({rk: await rk()}, body)), signal: ac.signal});
+    if (!r.ok) throw new Error(r.status);
+    return await r.json();
+  } finally { clearTimeout(t); }
+}
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+const parseT = s => s ? new Date(String(s).replace(' ', 'T') + '+09:00') : null;   // 受け口の時刻は日本時間
+const pageName = p => p ? (Object.prototype.hasOwnProperty.call(PAGES, p) ? PAGES[p] : String(p)) : '（まだ分かりません）';
+const ago = s => s < 60 ? Math.max(0, Math.round(s)) + '秒前' : s < 3600 ? Math.floor(s / 60) + '分' + String(Math.round(s % 60)).padStart(2, '0') + '秒前'
+  : s < 86400 ? Math.floor(s / 3600) + '時間' + Math.floor(s % 3600 / 60) + '分前' : Math.floor(s / 86400) + '日前';
+const cmdText = c => c.reload ? '読み直し' : '「' + pageName(c.page) + '」に切り替え';
+
+let L = null, FETCHED = 0, LOCAL = {}, busy = false;   // LOCAL[画面]：送った直後・送れなかったときの知らせ
+async function load() {
+  if (!getKey()) { $('app').innerHTML = '<div class="empty">合言葉のリンク（#k=…）を1回開いてください（Haco-Logi と同じリンクで大丈夫です）</div>'; return; }
+  if (busy) return; busy = true;
+  const reqAt = Date.now();
+  Object.keys(LOCAL).forEach(n => { if (LOCAL[n].err && reqAt - LOCAL[n].errAt > 60000) delete LOCAL[n]; });
+  try {
+    const j = await post({action: 'screen_list'});
+    if (!j.ok) {
+      if (j.error === 'unknown action') { $('banner').textContent = '受け口が古いので使えません（受け口の貼り直しが必要です）'; L = null; $('app').innerHTML = ''; }
+      // 12/17 検証：貼り直す前の受け口は合言葉（rk）だけの読み込みに 'forbidden' を返す。合言葉の違いと見分けられないので両方を書く
+      else if (j.error === 'forbidden') { $('banner').textContent = '使えません：受け口が古い（貼り直し前）か、合言葉が違います。受け口を貼り直したか確かめ、合言葉のリンクを開き直してください'; L = null; $('app').innerHTML = ''; }
+      else $('banner').textContent = '受け口のエラー：' + j.error;
+      return;
+    }
+    $('banner').textContent = '';
+    L = j; FETCHED = Date.now();
+    // 受け口で指示が消えた（TV が実行した）ら、こちらの「送りました」も消す
+    // （この読み込みを始めたのが送ったあとのときだけ。送る前に始めた読み込みの返事で消さない）
+    (j.screens || []).forEach(s => { const lo = LOCAL[s.screen]; if (lo && lo.id && reqAt > lo.sentAt && !(s.cmd && s.cmd.id === lo.id)) delete LOCAL[s.screen]; });
+    build();
+  } catch (e) {
+    $('banner').textContent = '受け口に届きません（' + (e.name === 'AbortError' ? '時間切れ' : e.message) + '）。15秒後にもう一度読みます';
+  } finally { busy = false; tick(); }
+}
+
+function build() {
+  const app = $('app');
+  const names = (L.screens || []).map(s => s.screen);
+  if (!names.length) { app.innerHTML = '<div class="empty">画面がまだありません</div>'; return; }
+  let wrap = app.querySelector('.cards');
+  if (!wrap || wrap.dataset.names !== names.join(',')) {
+    app.innerHTML = '<div class="cards" data-names="' + esc(names.join(',')) + '">' + names.map(n => `
+      <div class="card" data-s="${esc(n)}">
+        <h2>${esc(n)}</h2><div class="place"></div>
+        <div class="state"></div>
+        <dl><dt>出しているページ</dt><dd class="pg"></dd><dt>最終の知らせ</dt><dd class="lt"></dd><dt>入れ物の版</dt><dd class="vr"></dd></dl>
+        <div class="ctl"><label>表示を切り替える</label>
+          <select class="sel">${Object.keys(PAGES).map(k => `<option value="${k}">${esc(PAGES[k])}</option>`).join('')}</select>
+          <button type="button" class="primary go">切り替える</button><button type="button" class="rl">読み直させる</button></div>
+        <div class="pend"></div>
+      </div>`).join('') + '</div>';
+    app.querySelectorAll('.card').forEach(c => {
+      const n = c.dataset.s;
+      c.querySelector('.go').onclick = () => send(n, {page: c.querySelector('.sel').value});
+      c.querySelector('.rl').onclick = () => send(n, {reload: true});
+      const s = L.screens.find(x => x.screen === n);
+      if (s && Object.prototype.hasOwnProperty.call(PAGES, s.page)) c.querySelector('.sel').value = s.page;
+    });
+  }
+  tick();
+}
+
+function tick() {
+  if (!L) return;
+  const base = parseT(L.now), extra = (Date.now() - FETCHED) / 1000;
+  $('read').textContent = '読み込み ' + (FETCHED ? ago(extra) : '—') + '（15秒ごと）';
+  (L.screens || []).forEach(s => {
+    const c = document.querySelector('.card[data-s="' + CSS.escape(s.screen) + '"]'); if (!c) return;
+    c.querySelector('.place').textContent = s.place || '置き場所は未登録（「画面」タブで入れられます）';
+    const lt = parseT(s.last);
+    const age = lt && base ? (base - lt) / 1000 + extra : null;
+    const st = c.querySelector('.state');
+    if (age == null) { st.className = 'state bad'; st.innerHTML = '止まっています<small>まだ知らせがありません。Fire TV で screen.html を開いてください</small>'; }
+    else if (age <= 60) { st.className = 'state good'; st.innerHTML = '動いています'; }
+    else if (age <= 180) { st.className = 'state warn'; st.innerHTML = '遅れています<small>知らせが ' + ago(age) + ' から来ていません</small>'; }
+    else { st.className = 'state bad'; st.innerHTML = '止まっています<small>Fire TV の電源・Wi-Fi・Silk を確かめてください</small>'; }
+    c.querySelector('.pg').textContent = pageName(s.page);
+    c.querySelector('.lt').textContent = lt ? String(s.last).slice(11, 19) + '（' + ago(age) + '）' : '—';
+    c.querySelector('.vr').textContent = (s.ver || '—') + (s.wh ? '・' + s.wh.replace('x', '×') : '');
+    const pd = c.querySelector('.pend'), lo = LOCAL[s.screen];
+    if (lo && lo.err) { pd.className = 'pend err'; pd.textContent = lo.err; }
+    else if (s.cmd || lo) { pd.className = 'pend'; pd.textContent = '送りました：' + cmdText(s.cmd || lo.cmd) + '（次の知らせで切り替わります）'; }
+    else { pd.className = 'pend'; pd.textContent = ''; }
+  });
+}
+
+async function send(name, what) {
+  if (!what.reload && !Object.prototype.hasOwnProperty.call(PAGES, what.page)) return;   // 決まった鍵だけ
+  const c = document.querySelector('.card[data-s="' + CSS.escape(name) + '"]');
+  c.querySelectorAll('button').forEach(b => b.disabled = true);
+  try {
+    const j = await post(Object.assign({action: 'screen_set', screen: name}, what.reload ? {reload: true} : {page: what.page}));
+    if (j.ok) LOCAL[name] = {id: j.cmd.id, cmd: j.cmd, sentAt: Date.now()};
+    else LOCAL[name] = {errAt: Date.now(), err: '送れませんでした（' + ({busy: '受け口が混んでいます。もう一度押してください', 'bad page': '出せないページです', 'no screen': 'その画面がありません', 'unknown action': '受け口が古いので使えません（貼り直しが必要）', forbidden: '合言葉が違います'}[j.error] || j.error) + '）'};
+  } catch (e) {
+    LOCAL[name] = {errAt: Date.now(), err: '送れませんでした（受け口に届きません）。もう一度押してください'};
+  } finally {
+    c.querySelectorAll('button').forEach(b => b.disabled = false);
+    tick();
+    setTimeout(load, 300);
+  }
+}
+
+$('now').onclick = load;
+load();
+setInterval(load, LIST_MS);
+setInterval(tick, 1000);
+</script>
+</body>
+</html>
