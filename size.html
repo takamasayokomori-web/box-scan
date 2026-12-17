@@ -239,7 +239,7 @@ function render() {
       : PH.urls[x.jan] ? `<label class="phwrap noimg" data-photo="1"><img class="th" src="${PH.urls[x.jan]}" alt=""><small>撮影済</small></label>`
       : '<label class="noimg" data-photo="1"><b>📷</b>写真を撮る</label>';
     const alt = (x.locs || []).filter(l => l[0] !== x.loc).map(l => `${esc(l[0])}（${l[1]}）`).join('・');
-    const tags = (x.nostock ? '<span class="tag">在庫なし</span> ' : '') + (SK.includes(x.jan) ? '<span class="tag">見つからず</span> ' : '') + (x.prio ? '<span class="tag">優先</span>' : '');
+    const tags = (x.nostock ? '<span class="tag">在庫なし</span> ' : '') + (SK.includes(x.jan) ? '<span class="tag">見つからず</span> ' : '') + (x.redo ? '<span class="tag">ネコポス大・小を登録</span> ' : '') + (x.prio ? '<span class="tag">優先</span>' : '');
     return `<li data-jan="${esc(x.jan)}" class="${x.nostock ? 'ns' : ''} ${SK.includes(x.jan) ? 'skip' : ''}">${img}<div class="nm"><span class="locbig">${esc(x.loc || 'ロケ不明')}</span> ${tags}<b>${esc(x.name)}</b><span>${esc(x.jan)}</span>${alt ? `<div class="alt">ほかのロケ：${alt}</div>` : ''}</div><button type="button" class="meas">測る</button></li>`;
   }).join('')
     : '<li class="note">' + (LIST.length ? '一覧の商品はすべて測りました。' : '一覧がまだ読めていません（合言葉入りのリンクで一度開いてください）。') + '</li>';
