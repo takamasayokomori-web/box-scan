@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Haco-Logi Handy</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Source+Serif+4:opsz,wght@8..60,600&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#fff8dc;--card:#fff;--ink:#0f1111;--mut:#565959;--red:#cc0c39;--acc:#ffd814;--accb:#f2c200;--blk:#232f3e;--sl:#007185;--pan:#fff4c4;--rule:#d5d9d9;--ok:#067d62}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,"Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Source Serif 4","Noto Sans JP",serif;font-weight:600;line-height:1.15;margin:0}
+button,select,input{font:inherit;font-size:16px}
+button{min-height:44px;border-radius:8px;border:1px solid var(--rule);background:var(--card);color:var(--ink);padding:0 14px;cursor:pointer}
+button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--sl);outline-offset:2px}
+.pri{background:var(--acc);border-color:var(--accb);color:#0f1111;font-weight:700}
+.sec{background:var(--blk);border-color:var(--blk);color:#fff;font-weight:600}
+.wrap{max-width:720px;margin:0 auto;padding:0 14px}
+.note{font-size:13px;color:var(--mut)}
+header{background:var(--blk);color:#fff;border-bottom:4px solid var(--acc);padding:12px 0}
+header h1{font-size:22px}
+header .note{color:#d5dbdb}
+.box{background:var(--card);border:1px solid var(--rule);border-radius:12px;padding:14px;margin:14px 0}
+.big{width:100%;min-height:64px;font-size:20px;border-radius:10px}
+.row{display:flex;gap:8px;align-items:center}
+.row > *{flex:1}
+.inp{min-height:52px;border:1px solid #888c8c;border-radius:8px;padding:0 10px;font-size:20px;width:100%}
+select.inp{font-size:18px;background:#fff}
+.tabs{display:flex;gap:6px;margin-top:10px}
+.tabs button{flex:1;min-height:48px;background:transparent;color:#d5dbdb;border:1px solid #485769;font-weight:600}
+.tabs button[aria-selected="true"]{background:var(--acc);border-color:var(--accb);color:#0f1111}
+.lnk{background:none;border:0;color:var(--sl);text-decoration:underline;min-height:40px;padding:0 4px;font-size:14px}
+#holder{font-size:22px;font-weight:700;line-height:1.4;margin:4px 0 2px}
+#holder.free{color:var(--mut);font-weight:600}
+#holder.mine{color:var(--ok)}
+.hnum{font-size:28px;font-weight:700}
+#status{min-height:24px;margin:10px 0 0;font-weight:600}
+#status.bad{color:var(--red)} #status.good{color:var(--ok)}
+.other{background:#fff7d6;border:2px solid var(--accb);border-radius:8px;padding:8px 10px;margin:8px 0;font-weight:600}
+.warn{background:#fde8ec;color:var(--red);border-radius:8px;padding:10px;font-weight:600;margin:10px 0}
+.pend{display:flex;align-items:center;gap:8px;margin-top:10px}
+.pend b{color:var(--red)}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:8px 6px;border-top:1px solid var(--rule);vertical-align:top}
+th{font-size:13px;color:var(--mut);font-weight:600;border-top:0}
+td.n,td.nm{white-space:nowrap}
+#todayList table{font-size:14px} #todayList td,#todayList th{padding:8px 3px}
+td .memo{display:block;font-size:12px;color:var(--mut);white-space:normal}
+.tag{font-size:12px;border-radius:999px;padding:1px 8px;background:#fde8ec;color:var(--red);white-space:nowrap}
+.tag.ok{background:#e3f4ef;color:var(--ok)}
+.tag.free{background:#eef1f1;color:var(--mut)}
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <h1>Haco-Logi Handy<small style="font-size:.55em;font-weight:normal;margin-left:.4em">ハンディ担当</small></h1>
+  <div class="note">だれがどのハンディを使ったかを、自分で記録します</div>
+  <div class="tabs" role="tablist">
+    <button type="button" role="tab" id="tabMe" aria-selected="true">自分の記録</button>
+    <button type="button" role="tab" id="tabAll" aria-selected="false">みんなの状況</button>
+  </div>
+</div></header>
+
+<main class="wrap">
+  <div class="warn hidden" id="noKey">合言葉のリンク（#k=…）を1回開いてください。開くとこの端末で使えるようになります。</div>
+
+  <!-- ===== 自分の記録 ===== -->
+  <section id="paneMe">
+    <div class="box" id="setupBox">
+      <b>この端末のハンディ番号を入れてください</b>
+      <p class="note" style="margin:4px 0 8px">数字だけでOKです（例：930）。k-handy930 のように全部入れても、バーコードを読んでも入ります。最初の1回だけです。</p>
+      <div class="row">
+        <input id="setupIn" class="inp" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="930">
+        <button type="button" class="pri" id="setupGo" style="flex:0 0 auto;min-height:52px">登録</button>
+      </div>
+      <button type="button" class="lnk hidden" id="setupCancel">やめる</button>
+    </div>
+
+    <div class="box hidden" id="mainBox">
+      <div class="row" style="align-items:baseline">
+        <div><span class="note">この端末</span><br><span class="hnum" id="devHandy">－</span></div>
+        <button type="button" class="lnk" id="changeBtn" style="flex:0 0 auto">変更</button>
+      </div>
+
+      <div class="other hidden" id="otherBar">
+        いまは <span id="otherName"></span> を登録しています（この端末ではありません）
+        <div><button type="button" class="lnk" id="otherBack">この端末の記録に戻す</button></div>
+      </div>
+      <div class="hidden" id="otherForm" style="margin:8px 0">
+        <div class="note">別のハンディの番号（数字だけでOK）</div>
+        <div class="row">
+          <input id="otherIn" class="inp" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="931">
+          <button type="button" class="sec" id="otherGo" style="flex:0 0 auto;min-height:52px">決める</button>
+        </div>
+      </div>
+      <button type="button" class="lnk" id="otherOpen">別のハンディを登録する</button>
+
+      <div id="holder" class="free" role="status">－</div>
+      <div class="note" id="holderSub"></div>
+    </div>
+
+    <div class="box hidden" id="actBox">
+      <label for="nameSel"><b>名前を選んでください</b></label>
+      <select id="nameSel" class="inp" style="margin-top:6px"></select>
+      <div class="row hidden" id="addRow" style="margin-top:8px">
+        <select id="addGrp" class="inp" style="flex:0 0 auto;width:auto" aria-label="所属"><option>バイトレ</option><option>電池屋</option><option>その他</option></select>
+        <input id="addIn" class="inp" autocomplete="off" placeholder="名前を入れてください" maxlength="20">
+        <button type="button" class="sec" id="addGo" style="flex:0 0 auto;min-height:52px">追加</button>
+      </div>
+      <button type="button" class="pri big" id="startBtn" style="margin-top:14px">使いはじめ</button>
+      <button type="button" class="sec big" id="endBtn" style="margin-top:10px">使いおわり</button>
+      <p id="status" role="status"></p>
+      <div class="pend hidden" id="pendBox">
+        <b id="pendTxt"></b>
+        <button type="button" id="pendGo" style="flex:0 0 auto">今すぐ送る</button>
+      </div>
+      <p class="note" style="margin:10px 0 0">使いはじめに押して、返すときに「使いおわり」を押してください。押し忘れても、次の人が「使いはじめ」を押すと前の人の分は自動で終わりになります。</p>
+    </div>
+  </section>
+
+  <!-- ===== みんなの状況（リーダー用） ===== -->
+  <section id="paneAll" class="hidden">
+    <div class="box">
+      <div class="row">
+        <div><h2 style="font-size:18px">いまの持ち主</h2><div class="note" id="allTime"></div></div>
+        <button type="button" id="allReload" style="flex:0 0 auto">更新</button>
+      </div>
+      <div id="holdList" style="margin-top:8px"></div>
+    </div>
+    <div class="box">
+      <h2 style="font-size:18px">今日の記録</h2>
+      <p class="note" style="margin:4px 0 0">時刻の順。60秒ごとに自動で新しくなります。</p>
+      <div id="todayList" style="margin-top:8px"></div>
+    </div>
+  </section>
+</main>
+
+<script>
+{
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const say = (t, c) => { const e = $('#status'); e.textContent = t || ''; e.className = c || ''; };
+window.addEventListener('error', e => say('エラー：' + (e.message || e), 'bad'));
+window.addEventListener('unhandledrejection', e => say('エラー：' + ((e.reason && (e.reason.message || e.reason.name)) || e.reason), 'bad'));
+
+// 合言葉（鍵）はハコログPO・Size と同じもの。#k= 付きのリンクで1回開けば端末に残る（?k= でも受ける）
+{ const qk = new URLSearchParams(location.search).get('k');
+  if (location.hash.startsWith('#k=')) { localStorage.setItem('box-key', decodeURIComponent(location.hash.slice(3))); history.replaceState(null, '', location.pathname + (location.search.includes('leader') ? '?leader' : '')); }
+  else if (qk) { localStorage.setItem('box-key', qk); history.replaceState(null, '', location.pathname + (location.search.includes('leader') ? '?leader' : '')); } }
+const SEND_URL = 'https://script.google.com/macros/s/AKfycbwCR6Y3rWF5pzhwpN8HlKLkKyR5QpxT4s4vXaHBv3qtbxSgwu-xFGTn8arPLuav_1nH/exec';
+const QKEY = 'hl-queue';            // 送れなかった記録（順番どおりに送り直す）
+const LS = {
+  get: (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
+};
+
+// ---- 時刻（端末の日本時間） ----
+const jst = (d) => new Date((d ? d.getTime() : Date.now()) + 9 * 3600e3).toISOString().slice(0, 19).replace('T', ' ');
+const today = () => jst().slice(0, 10);
+const hm = s => String(s || '').slice(11, 16);
+const parseAt = s => { const m = String(s || '').match(/^(\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d)(?::(\d\d))?/); return m ? Date.UTC(+m[1], m[2] - 1, +m[3], +m[4] - 9, +m[5], +(m[6] || 0)) : NaN; };
+const dur = ms => { if (!(ms >= 0)) return ''; const m = Math.floor(ms / 60000); return m < 60 ? `${m}分` : `${Math.floor(m / 60)}時間${m % 60 ? (m % 60) + '分' : ''}`; };
+const newRid = () => 'H' + jst().replace(/\D/g, '') + '-' + Math.random().toString(36).slice(2, 8);
+
+// ---- ハンディ番号 ----
+// 数字だけなら k-handy を前に付ける。k-handy930 / K-HANDY930 / khandy930 も k-handy930 にする
+function normHandy(v) {
+  const s = String(v || '').trim().toLowerCase().replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).replace(/\s+/g, '');
+  if (!s) return '';
+  if (/^\d{1,6}$/.test(s)) return 'k-handy' + s;
+  const m = s.match(/^k-?handy-?(\d{1,6})$/);
+  if (m) return 'k-handy' + m[1];
+  return /^[a-z0-9_-]{2,30}$/.test(s) ? s : '';
+}
+const showHandy = h => 'ハンディ ' + String(h || '').replace(/^k-handy/, '');
+
+// ---- 鍵 ----
+let RK = null;
+async function rk() {
+  if (RK) return RK;
+  const k = localStorage.getItem('box-key');
+  if (!k) return null;
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('haco-logi-read:' + k));
+  RK = [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+  return RK;
+}
+async function api(body) {
+  const key = await rk();
+  if (!key) { const e = new Error('合言葉がありません'); e.nokey = true; throw e; }
+  const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 20000);
+  try {
+    // Content-Type を付けない（付けると CORS の事前確認で落ちる）
+    const r = await fetch(SEND_URL, { method: 'POST', body: JSON.stringify(Object.assign({}, body, { rk: key })), signal: ctl.signal });
+    const j = await r.json();
+    if (!j.ok) { const e = new Error(j.error === 'forbidden' ? '合言葉が違います。合言葉のリンク（#k=…）をもう一度開いてください' : (j.error || '受け付けられませんでした')); e.server = true; e.code = j.error; throw e; }
+    return j;
+  } finally { clearTimeout(tm); }
+}
+
+// ---- 状態 ----
+let DEV = localStorage.getItem('hl-handy') || '';   // この端末のハンディ
+let OTHER = '';                                     // 「別のハンディを登録する」でその場だけ使う番号
+let HOLD = LS.get('hl-holders', {});                // 受け口から最後に取った持ち主 {handy:{name,since}}
+let QUEUE = LS.get(QKEY, []);
+const target = () => OTHER || DEV;
+// 送信待ちは別のタブと取り合わないよう、触る前に毎回端末から読み直す（記録ID rid で消す）
+const qLoad = () => { QUEUE = LS.get(QKEY, []); };
+const qAdd = x => { qLoad(); QUEUE.push(x); LS.set(QKEY, QUEUE); };
+const qDone = x => { qLoad(); QUEUE = QUEUE.filter(q => q.rid !== x.rid); LS.set(QKEY, QUEUE); };
+window.addEventListener('storage', e => { if (e.key === QKEY) { qLoad(); render(); } });
+
+// 受け口の handyHolders_ と同じ考え方で、送信待ちの記録を上に重ねる
+function applyEv(h, x) {
+  if (x.action === 'handy_start') {
+    if (h[x.handy] && h[x.handy].name !== x.name && h[x.handy].since <= x.at) delete h[x.handy];
+    Object.keys(h).forEach(k => { if (k !== x.handy && h[k].name === x.name && h[k].since <= x.at) delete h[k]; });
+    if (!h[x.handy] || h[x.handy].since <= x.at) h[x.handy] = { name: x.name, since: (h[x.handy] && h[x.handy].name === x.name) ? h[x.handy].since : x.at };
+  } else if (x.action === 'handy_end') {
+    if (h[x.handy] && h[x.handy].name === x.name) delete h[x.handy];
+  }
+}
+// 12/17 横森さん「毎朝紐づけ解除して朝登録させる」：今日より前に始めた担当は外す（受け口も今日の記録だけで決める）
+function holders() {
+  const h = JSON.parse(JSON.stringify(HOLD || {})), d = today();
+  Object.keys(h).forEach(k => { if (String(h[k].since || '').slice(0, 10) !== d) delete h[k]; });
+  QUEUE.filter(x => String(x.at || '').slice(0, 10) === d).forEach(x => applyEv(h, x));
+  return h;
+}
+
+// ---- 名前 ----
+// 12/17 横森さん：プルダウンで選ぶ（所属ごとにまとめる）。一覧にない人は「＋ 名前を追加する」で自分で登録
+let STAFF = LS.get('hl-staff-cache', []);   // [{name, group}]
+let NAMES = STAFF.map(x => x.name);
+function fillNames(sel) {
+  const v = sel || localStorage.getItem('hl-name') || '';
+  const list = STAFF.slice(); if (v && !list.some(x => x.name === v)) list.push({name: v, group: 'その他'});
+  const order = ['電池屋', 'バイトレ'], groups = [];
+  list.forEach(x => { if (!groups.includes(x.group)) groups.push(x.group); });
+  groups.sort((a, b) => (order.indexOf(a) < 0 ? 9 : order.indexOf(a)) - (order.indexOf(b) < 0 ? 9 : order.indexOf(b)));
+  $('#nameSel').innerHTML = '<option value="">選んでください</option>' +
+    groups.map(g => `<optgroup label="${esc(g)}">` + list.filter(x => x.group === g).map(x => `<option>${esc(x.name)}</option>`).join('') + '</optgroup>').join('') +
+    '<option value="__add">＋ 名前を追加する（一覧にない人）</option>';
+  if (list.some(x => x.name === v)) $('#nameSel').value = v;
+}
+async function loadNames() {
+  try {
+    const j = await api({ action: 'hl_names' });
+    STAFF = j.staff || (j.names || []).map(n => ({name: n, group: 'その他'}));
+    NAMES = STAFF.map(x => x.name); LS.set('hl-staff-cache', STAFF); fillNames();
+  }
+  catch (e) { if (e.nokey) return; if (e.server) say(e.message, 'bad'); }
+}
+$('#nameSel').addEventListener('change', () => {
+  const v = $('#nameSel').value;
+  if (v === '__add') { $('#addRow').classList.remove('hidden'); $('#addIn').focus(); return; }
+  $('#addRow').classList.add('hidden');
+  if (v) localStorage.setItem('hl-name', v);
+  render();
+});
+async function addName() {
+  const n = $('#addIn').value.replace(/[\r\n\t]/g, ' ').trim().slice(0, 20);
+  if (!n) { say('名前を入れてください', 'bad'); return; }
+  const g = $('#addGrp').value || 'その他';
+  if (!NAMES.includes(n)) { STAFF.push({name: n, group: g}); NAMES.push(n); LS.set('hl-staff-cache', STAFF); }
+  localStorage.setItem('hl-name', n);
+  $('#addIn').value = ''; $('#addRow').classList.add('hidden'); fillNames(n); render();
+  qAdd({ action: 'hl_name_add', rid: newRid(), name: n, group: g });
+  await flush();
+}
+$('#addGo').addEventListener('click', addName);
+$('#addIn').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addName(); } });
+
+// ---- 画面 ----
+function render() {
+  const hasKey = !!localStorage.getItem('box-key');
+  $('#noKey').classList.toggle('hidden', hasKey);
+  const setup = !DEV || SETUP_OPEN;
+  $('#setupBox').classList.toggle('hidden', !setup);
+  $('#setupCancel').classList.toggle('hidden', !DEV);
+  $('#mainBox').classList.toggle('hidden', setup);
+  $('#actBox').classList.toggle('hidden', setup);
+  $('#devHandy').textContent = DEV ? showHandy(DEV) : '－';
+  $('#otherBar').classList.toggle('hidden', !OTHER);
+  $('#otherName').textContent = OTHER ? showHandy(OTHER) : '';
+  $('#otherOpen').classList.toggle('hidden', !!OTHER);
+  const t = target(), h = holders()[t], me = $('#nameSel').value;
+  const el = $('#holder');
+  if (!t) { el.textContent = '－'; el.className = 'free'; }
+  else if (h) {
+    const old = h.since.slice(0, 10) !== today();
+    el.textContent = `${showHandy(t)} を ${h.name}さんが使っています（${old ? h.since.slice(5, 10).replace('-', '/') + ' ' : ''}${hm(h.since)}〜）`;
+    el.className = h.name === me ? 'mine' : '';
+    $('#holderSub').textContent = old ? '前の日から使ったままの記録です。返したなら「使いおわり」を押してください。' : '';
+  } else { el.textContent = `${showHandy(t)} はいま空いています`; el.className = 'free'; $('#holderSub').textContent = '担当は毎朝リセットされます。使う前に名前を選んで「使いはじめ」を押してください。'; }
+  const ok = !!t && !!me && me !== '__add';
+  $('#startBtn').disabled = !ok || (h && h.name === me);
+  $('#endBtn').disabled = !t || !h;   // だれも使っていないハンディには「使いおわり」を書かない
+  $('#pendBox').classList.toggle('hidden', !QUEUE.length);
+  $('#pendTxt').textContent = `送信待ち ${QUEUE.length} 件`;
+}
+let SETUP_OPEN = false;
+function setDev() {
+  const h = normHandy($('#setupIn').value);
+  if (!h) { say('', ''); alertSetup('番号が読めませんでした。数字だけ（例：930）で入れてください'); return; }
+  DEV = h; localStorage.setItem('hl-handy', h); SETUP_OPEN = false; $('#setupIn').value = '';
+  render(); refreshMine();
+}
+function alertSetup(t) { let n = $('#setupMsg'); if (!n) { n = document.createElement('p'); n.id = 'setupMsg'; n.style.cssText = 'color:var(--red);font-weight:600;margin:8px 0 0'; $('#setupBox').appendChild(n); } n.textContent = t; }
+$('#setupGo').addEventListener('click', setDev);
+$('#setupIn').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); setDev(); } });
+$('#setupCancel').addEventListener('click', () => { SETUP_OPEN = false; render(); });
+$('#changeBtn').addEventListener('click', () => { SETUP_OPEN = true; $('#setupIn').value = DEV.replace(/^k-handy/, ''); render(); $('#setupIn').focus(); $('#setupIn').select(); });
+
+$('#otherOpen').addEventListener('click', () => { $('#otherForm').classList.toggle('hidden'); if (!$('#otherForm').classList.contains('hidden')) $('#otherIn').focus(); });
+function setOther() {
+  const h = normHandy($('#otherIn').value);
+  if (!h) { say('番号が読めませんでした。数字だけ（例：931）で入れてください', 'bad'); return; }
+  OTHER = h === DEV ? '' : h; $('#otherIn').value = ''; $('#otherForm').classList.add('hidden'); say('', ''); render(); refreshMine();
+}
+$('#otherGo').addEventListener('click', setOther);
+$('#otherIn').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); setOther(); } });
+$('#otherBack').addEventListener('click', () => { OTHER = ''; say('', ''); render(); });
+
+// ---- 送信（失敗したら端末に残して、順番どおりに送り直す） ----
+let FLUSHING = null;
+function flush() {
+  if (FLUSHING) return FLUSHING;
+  FLUSHING = (async () => {
+    let sent = 0, err = null;
+    qLoad();
+    while (QUEUE.length) {
+      const x = QUEUE[0];
+      try {
+        const j = await api(x);
+        if (j.holders) { HOLD = j.holders; LS.set('hl-holders', HOLD); }
+        if (x.action === 'hl_name_add') loadNames();
+      } catch (e) {
+        // 受け口が「足りない」とはねたもの（直しようがない記録）は捨てる。それ以外は残して次の機会に
+        if (e.server && (e.code === 'missing' || e.code === 'no name')) { qDone(x); continue; }
+        err = e; break;
+      }
+      qDone(x); sent++;
+    }
+    return { sent, err };
+  })();
+  FLUSHING.finally(() => { FLUSHING = null; render(); });
+  return FLUSHING;
+}
+async function act(kind) {
+  const t = target();
+  if (!t) return;
+  const h = holders()[t];
+  let name = $('#nameSel').value;
+  if (kind === 'handy_end' && h) name = h.name;          // 使いおわりは今の持ち主の分を終える
+  if (!name || name === '__add') { say('名前を選んでください', 'bad'); return; }
+  localStorage.setItem('hl-name', $('#nameSel').value && $('#nameSel').value !== '__add' ? $('#nameSel').value : name);
+  const x = { action: kind, rid: newRid(), handy: t, name: name, at: jst() };
+  const prev = kind === 'handy_start' && h && h.name !== name ? h.name : '';
+  qAdd(x); render();
+  say('送信しています…');
+  const r = await flush();
+  const done = !QUEUE.some(q => q.rid === x.rid);
+  if (kind === 'handy_start') {
+    const msg = `${showHandy(t)} を ${name}さんが使いはじめました（${hm(x.at)}〜）` + (prev ? `。${prev}さんの分は終わりにしました` : '');
+    say(done ? msg : msg + '。電波が悪いので、記録は端末に残しています（あとで自動で送ります）', done ? 'good' : 'bad');
+  } else {
+    const msg = `${showHandy(t)} の使いおわりを記録しました（${name}さん・${hm(x.at)}）`;
+    say(done ? msg : msg + '。電波が悪いので、記録は端末に残しています（あとで自動で送ります）', done ? 'good' : 'bad');
+  }
+  if (r.err && r.err.nokey) say('合言葉のリンク（#k=…）を1回開いてください。記録は端末に残しています', 'bad');
+  else if (r.err && r.err.server) say(r.err.message + '（記録は端末に残しています）', 'bad');
+  if (OTHER && done) { /* 別のハンディの登録はその場だけ */ }
+  render();
+}
+$('#startBtn').addEventListener('click', () => act('handy_start'));
+$('#endBtn').addEventListener('click', () => act('handy_end'));
+$('#pendGo').addEventListener('click', async () => {
+  say('送信しています…');
+  const r = await flush();
+  if (!QUEUE.length) say(`送信しました（${r.sent} 件）`, 'good');
+  else say('送信できませんでした（' + ((r.err && r.err.message) || '電波') + '）。電波のよい所でもう一度押してください', 'bad');
+});
+async function refreshMine() {
+  if (QUEUE.length) await flush();
+  if (QUEUE.length) return;
+  try { const j = await api({ action: 'handy_now', date: today() }); HOLD = j.holders || {}; LS.set('hl-holders', HOLD); render(); }
+  catch (e) { if (e.server) say(e.message, 'bad'); }
+}
+
+// ---- みんなの状況 ----
+let LAST_ALL = null;
+async function loadAll() {
+  $('#allTime').textContent = '読み込んでいます…';
+  try {
+    if (QUEUE.length) await flush();
+    const j = await api({ action: 'handy_now', date: today() });
+    LAST_ALL = j; HOLD = j.holders || {}; LS.set('hl-holders', HOLD);
+    drawAll(); render();
+  } catch (e) {
+    $('#allTime').textContent = e.nokey ? '合言葉のリンク（#k=…）を1回開いてください' : '読み込めませんでした（' + (e.message || e) + '）。少しして「更新」を押してください';
+  }
+}
+function drawAll() {
+  const j = LAST_ALL; if (!j) return;
+  const now = Date.now(), d = today();
+  $('#allTime').textContent = `${hm(jst())} 時点`;
+  const h = j.holders || {}, ev = (j.today || []).slice().sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
+  const all = new Set(Object.keys(h)); ev.forEach(x => x.handy && all.add(x.handy));
+  const num = k => { const m = String(k).match(/(\d+)$/); return m ? +m[1] : 1e9; };
+  const keys = [...all].sort((a, b) => num(a) - num(b) || (a < b ? -1 : 1));
+  if (!keys.length) $('#holdList').innerHTML = '<p class="note">今日の記録はまだありません。</p>';
+  else $('#holdList').innerHTML = '<table><thead><tr><th>ハンディ</th><th>名前</th><th>いつから</th><th>何時間</th></tr></thead><tbody>' + keys.map(k => {
+    const x = h[k];
+    if (!x) return `<tr><td class="n"><b>${esc(showHandy(k))}</b></td><td colspan="3"><span class="tag free">空き</span></td></tr>`;
+    const old = String(x.since).slice(0, 10) !== d;
+    return `<tr><td class="n"><b>${esc(showHandy(k))}</b></td><td class="nm">${esc(x.name)}${old ? ' <span class="tag">返し忘れ？</span>' : ''}</td>` +
+      `<td class="n">${old ? esc(String(x.since).slice(5, 10).replace('-', '/')) + ' ' : ''}${esc(hm(x.since))}</td><td class="n">${esc(dur(now - parseAt(x.since)))}</td></tr>`;
+  }).join('') + '</tbody></table>';
+  if (!ev.length) $('#todayList').innerHTML = '<p class="note">今日の記録はまだありません。</p>';
+  else $('#todayList').innerHTML = '<table><thead><tr><th>時刻</th><th>ハンディ</th><th>名前</th><th></th></tr></thead><tbody>' + ev.map(x =>
+    `<tr><td class="n">${esc(hm(x.at))}</td><td class="n">${esc(showHandy(x.handy))}</td><td class="nm">${esc(x.name)}</td>` +
+    `<td>${x.kind === '開始' ? '<span class="tag ok">使いはじめ</span>' : '<span class="tag free">使いおわり</span>'}${x.memo ? '<span class="memo">' + esc(x.memo) + '</span>' : ''}</td></tr>`).join('') + '</tbody></table>';
+}
+$('#allReload').addEventListener('click', loadAll);
+
+// ---- タブ ----
+let TAB = new URLSearchParams(location.search).has('leader') ? 'all' : 'me';
+function showTab(t) {
+  TAB = t;
+  $('#tabMe').setAttribute('aria-selected', t === 'me'); $('#tabAll').setAttribute('aria-selected', t === 'all');
+  $('#paneMe').classList.toggle('hidden', t !== 'me'); $('#paneAll').classList.toggle('hidden', t !== 'all');
+  if (t === 'all') loadAll(); else refreshMine();
+}
+$('#tabMe').addEventListener('click', () => showTab('me'));
+$('#tabAll').addEventListener('click', () => showTab('all'));
+
+// 60秒ごと：みんなの状況は読み直し、自分の記録は送信待ちを送り直す
+setInterval(() => {
+  if (document.hidden) return;
+  if (TAB === 'all') loadAll();
+  else if (QUEUE.length) flush();
+}, 60000);
+window.addEventListener('online', () => { if (QUEUE.length) flush(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (TAB === 'all') loadAll(); else refreshMine(); } });
+
+// 画面を開いたまま合言葉のリンクを開いたとき（# だけ変わるので読み直されない）
+window.addEventListener('hashchange', () => {
+  if (!location.hash.startsWith('#k=')) return;
+  localStorage.setItem('box-key', decodeURIComponent(location.hash.slice(3)));
+  history.replaceState(null, '', location.pathname + location.search);
+  RK = null; render(); showTab(TAB); loadNames();
+});
+
+fillNames(); render(); showTab(TAB); loadNames();
+}
+</script>
+</body>
+</html>

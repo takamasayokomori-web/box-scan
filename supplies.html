@@ -1,0 +1,681 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Haco-Logi Supplies</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Source+Serif+4:opsz,wght@8..60,600&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#fff8dc;--card:#fff;--ink:#0f1111;--mut:#565959;--red:#cc0c39;--acc:#ffd814;--accb:#f2c200;--blk:#232f3e;--sl:#007185;--pan:#fff4c4;--rule:#d5d9d9;--ok:#067d62}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,"Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Source Serif 4","Noto Sans JP",serif;font-weight:600;line-height:1.15;margin:0}
+h2{font-size:18px;margin-bottom:6px}
+button,select,input{font:inherit;font-size:16px}
+button{min-height:48px;border-radius:8px;border:1px solid var(--rule);background:var(--card);color:var(--ink);padding:0 14px;cursor:pointer}
+button:disabled{opacity:.5}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--sl);outline-offset:2px}
+.pri{background:var(--acc);border-color:var(--accb);color:#0f1111;font-weight:700}
+.sec{background:var(--blk);border-color:var(--blk);color:#fff;font-weight:600}
+.wrap{max-width:760px;margin:0 auto;padding:0 12px}
+.note{font-size:13px;color:var(--mut)}
+header{background:var(--blk);color:#fff;border-bottom:4px solid var(--acc);padding:12px 0}
+header h1{font-size:22px} header h1 small{font-size:.55em;font-weight:normal;margin-left:.4em}
+header .note{color:#d5dbdb}
+.box{background:var(--card);border:1px solid var(--rule);border-radius:12px;padding:14px;margin:12px 0}
+.big{width:100%;min-height:58px;font-size:18px;border-radius:10px}
+.row{display:flex;gap:8px;align-items:center}
+.row > *{flex:1}
+.f{display:flex;flex-direction:column;gap:4px;margin-top:8px}
+.f > span{font-size:13px;color:var(--mut)}
+.f input,.f select,select.sel{min-height:52px;border:1px solid #888c8c;border-radius:8px;padding:0 10px;font-size:18px;width:100%;background:#fff;color:var(--ink)}
+.f input.n{text-align:right;font-size:22px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.grid2{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding:10px 0 2px;position:sticky;top:0;background:var(--bg);z-index:5}
+.tabs button{flex:0 0 auto;min-height:48px;font-size:15px;white-space:nowrap}
+.tabs button[aria-selected=true]{background:var(--acc);border-color:var(--accb);font-weight:700}
+#status{min-height:24px;margin:6px 0 0;font-weight:600}
+#status.bad{color:var(--red)} #status.good{color:var(--ok)}
+.qbar{display:flex;gap:8px;align-items:center;background:#fde8ec;border:1px solid #f3b6c2;border-radius:10px;padding:8px 10px;margin-top:10px}
+.qbar b{flex:1;color:var(--red)}
+.qbar button{flex:0 0 auto}
+ul.list{list-style:none;margin:6px 0 0;padding:0}
+ul.list li{border-top:1px solid var(--rule);padding:10px 0}
+.it{display:flex;gap:10px;align-items:flex-start}
+.it .nm{flex:1}
+.it .nm b{display:block;font-size:17px}
+.it .qty{font-size:26px;font-weight:700;text-align:right;line-height:1.1;flex:0 0 auto}
+.it .qty small{font-size:13px;font-weight:400;color:var(--mut);display:block}
+.facts{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--mut);margin-top:4px}
+.facts b{color:var(--ink);font-weight:600;display:inline;font-size:13px}
+.tag{font-size:12px;border-radius:999px;padding:2px 9px;background:#e3f4ef;color:var(--ok);white-space:nowrap;font-weight:600}
+.tag.red{background:#cc0c39;color:#fff}
+.tag.gray{background:#eee;color:var(--mut)}
+li.need{background:#fff0f2;border-radius:8px;padding:10px 8px;border-top-color:transparent}
+.order{margin-top:6px;font-size:14px;background:#fff;border:1px solid #f3b6c2;border-radius:6px;padding:6px 8px}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.seg button{min-height:54px;font-size:15px;text-align:left;line-height:1.3;padding:6px 10px}
+.seg button.on{background:var(--pan);border-color:var(--accb);font-weight:700;box-shadow:inset 0 0 0 2px var(--accb)}
+.lots{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.lots button{flex:1 0 22%;min-height:52px;font-weight:700}
+.diff{font-weight:700;font-size:14px;min-height:1.4em}
+.diff.minus{color:var(--red)} .diff.plus{color:var(--sl)} .diff.zero{color:var(--ok)}
+.cnt .row{align-items:flex-end}
+.cnt input{max-width:9em}
+.guide{background:var(--pan);border:1px solid var(--accb);border-radius:10px;padding:12px;margin:12px 0}
+.guide ol{margin:6px 0 0;padding-left:1.4em}
+.hist li{display:flex;gap:8px;font-size:14px;align-items:baseline}
+.hist li .k{flex:0 0 4.6em;font-weight:700}
+.hist li .q{flex:0 0 auto;font-weight:700;margin-left:auto}
+.hist li.pend{opacity:.7}
+.warn{color:var(--red);font-weight:600}
+.okc{color:var(--ok);font-weight:600}
+table.loss{width:100%;border-collapse:collapse;font-size:14px;margin-top:6px}
+table.loss td,table.loss th{border-top:1px solid var(--rule);padding:6px 4px;text-align:left}
+table.loss td.r,table.loss th.r{text-align:right}
+.hidden{display:none}
+[hidden]{display:none!important}
+#live{position:fixed;inset:0;z-index:30;background:#000;color:#fff;display:flex;flex-direction:column}
+.lv-top{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;padding-top:max(10px,env(safe-area-inset-top))}
+.lv-top b{font-size:18px}.lv-top button{background:#fff;color:#000;border:0}
+.lv-wrap{position:relative;flex:1;overflow:hidden}
+.lv-wrap video{width:100%;height:100%;object-fit:cover;display:block}
+.lv-band{position:absolute;left:4%;right:4%;top:32.5%;height:35%;border:2px solid rgba(255,255,255,.85);border-radius:12px;box-shadow:0 0 0 9999px rgba(0,0,0,.35)}
+.lv-line{position:absolute;left:6%;right:6%;top:50%;height:3px;background:#e3120b;box-shadow:0 0 8px #e3120b}
+.lv-wrap.hit .lv-band{border-color:#5fc98d;box-shadow:0 0 0 9999px rgba(29,122,70,.35)}
+.lv-msg{padding:14px;padding-bottom:max(14px,env(safe-area-inset-bottom));font-weight:600;font-size:16px;min-height:3.2em}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <h1>Haco-Logi Supplies <small>資材</small></h1>
+  <div class="note">段ボール・封筒・緩衝材・テープの在庫。入荷と棚卸だけ入れれば、使った分は毎晩自動で引かれます</div>
+</div></header>
+<main class="wrap">
+  <div class="box">
+    <div class="row">
+      <label class="f" style="margin:0"><span>担当（あなたの名前）</span><select id="by"></select></label>
+      <button type="button" id="reload" style="flex:0 0 auto;align-self:flex-end">最新にする</button>
+    </div>
+    <p id="status" role="status"></p>
+    <div class="qbar" id="qbar" hidden><b id="qtext"></b><button type="button" class="sec" id="qsend">送り直す</button></div>
+  </div>
+
+  <nav class="tabs" role="tablist" id="tabs">
+    <button type="button" data-t="stock" aria-selected="true">在庫</button>
+    <button type="button" data-t="in">入荷</button>
+    <button type="button" data-t="count">棚卸（数える）</button>
+    <button type="button" data-t="use">使った・なくした</button>
+    <button type="button" data-t="master">資材の登録</button>
+    <button type="button" data-t="hist">履歴</button>
+  </nav>
+
+  <!-- 在庫 -->
+  <section data-p="stock">
+    <div id="stockGuide"></div>
+    <div class="box">
+      <h2>在庫と発注の目安</h2>
+      <ul class="list" id="stockList"></ul>
+      <p class="note" style="margin:10px 0 0">使った数は毎朝、ヤマトが測ったサイズ（60・80…・コンパクト・ネコポス）の件数から自動で入ります（同じサイズに資材が2つ以上あれば「資材の登録」の割合で配ります）。ここで入れるのは入荷・棚卸・ロス・ほかの用途だけです。棚卸はその日の集荷（18時）が終わってから数えてください。</p>
+      <p class="note" style="margin:4px 0 0">発注点＝1日あたり×（リードタイム＋安全在庫の日数）。1日あたりは最近14日の 使用＋ロス＋ほかの用途 を、使用の記録がある日の数で割っています。</p>
+    </div>
+  </section>
+
+  <!-- 入荷 -->
+  <section data-p="in" hidden>
+    <div class="box">
+      <h2>入荷を記録する</h2>
+      <div class="row">
+        <label class="f"><span>資材</span><select id="inCode" class="sel"></select></label>
+        <button type="button" class="sec scan" data-for="inCode" style="flex:0 0 auto;align-self:flex-end">バーコード</button>
+      </div>
+      <div class="note" id="inInfo"></div>
+      <div class="lots" id="inLots"></div>
+      <label class="f"><span>入った数（枚・個）</span><input id="inQty" class="n" inputmode="numeric" autocomplete="off"></label>
+      <label class="f"><span>メモ（任意・納品書の番号など）</span><input id="inMemo" autocomplete="off"></label>
+      <button type="button" class="pri big" id="inSave" style="margin-top:12px">入荷を記録</button>
+    </div>
+  </section>
+
+  <!-- 棚卸 -->
+  <section data-p="count" hidden>
+    <div class="box cnt">
+      <h2>棚卸（数える）</h2>
+      <p class="note" style="margin:0 0 6px">数えた資材だけ入れて「棚卸を記録」を押してください（全部でなくて大丈夫です）。数えた数がそのまま今の在庫になります。記録との差はロスとして下の「ロスの集計」に残ります。</p>
+      <ul class="list" id="countList"></ul>
+      <button type="button" class="pri big" id="countSave" style="margin-top:12px">棚卸を記録</button>
+    </div>
+    <div class="box">
+      <h2>ロスの集計（棚卸の差）</h2>
+      <p class="note" style="margin:0">棚卸のたびに「記録上の数 − 数えた数」を出しています。マイナスは数えたら少なかった分です。</p>
+      <div id="lossBox"></div>
+    </div>
+  </section>
+
+  <!-- 使った・なくした -->
+  <section data-p="use" hidden>
+    <div class="box">
+      <h2>使った・なくした・戻した</h2>
+      <p class="note" style="margin:0 0 8px">ふつうの出荷で使った分は自動で入るので、ここには入れないでください。それ以外の理由だけ入れます。</p>
+      <div class="seg" id="useKind"></div>
+      <div class="row">
+        <label class="f"><span>資材</span><select id="useCode" class="sel"></select></label>
+        <button type="button" class="sec scan" data-for="useCode" style="flex:0 0 auto;align-self:flex-end">バーコード</button>
+      </div>
+      <label class="f"><span>数（枚・個）</span><input id="useQty" class="n" inputmode="numeric" autocomplete="off"></label>
+      <label class="f"><span>理由のメモ（任意）</span><input id="useMemo" autocomplete="off"></label>
+      <button type="button" class="pri big" id="useSave" style="margin-top:12px">記録する</button>
+    </div>
+  </section>
+
+  <!-- 資材の登録 -->
+  <section data-p="master" hidden>
+    <div class="box">
+      <div class="row"><h2 style="margin:0">登録した資材</h2><button type="button" class="sec" id="mNew" style="flex:0 0 auto">＋ 新しい資材</button></div>
+      <div id="ratioBox" style="margin-top:8px"></div>
+      <ul class="list" id="mList"></ul>
+    </div>
+    <div class="box hidden" id="mForm">
+      <h2 id="mTitle">資材の登録</h2>
+      <div class="grid2">
+        <label class="f"><span>コード（必須・バーコードにする番号）</span><input id="m_code" autocomplete="off"></label>
+        <label class="f"><span>種類</span><select id="m_type"><option>段ボール</option><option>封筒</option><option>緩衝材</option><option>テープ</option><option>その他</option></select></label>
+      </div>
+      <label class="f"><span>名前（必須）</span><input id="m_name" autocomplete="off"></label>
+      <div class="note" style="margin-top:8px">内寸（cm）</div>
+      <div class="grid3">
+        <label class="f" style="margin-top:2px"><span>長さ</span><input id="m_l" class="n" inputmode="decimal"></label>
+        <label class="f" style="margin-top:2px"><span>幅</span><input id="m_w" class="n" inputmode="decimal"></label>
+        <label class="f" style="margin-top:2px"><span>高さ</span><input id="m_h" class="n" inputmode="decimal"></label>
+      </div>
+      <div class="grid2">
+        <label class="f"><span>使うサイズ</span><select id="m_ship"><option value="60">60サイズ</option><option value="80">80サイズ</option><option value="100">100サイズ</option><option value="120">120サイズ</option><option value="140">140サイズ</option><option value="160">160サイズ</option><option>コンパクト</option><option>ネコポス</option><option>なし</option></select></label>
+        <label class="f"><span>同じサイズの中での割合 %</span><input id="m_ratio" class="n" inputmode="decimal"></label>
+      </div>
+      <p class="note" style="margin:4px 0 0">ヤマトのサイズは分かっても、どの箱を使ったかまでは分からないので、同じサイズに箱が2つ以上あるときは、この割合でそのサイズの件数を配ります（サイズごとに合計100%に。1つだけなら空でよい）。</p>
+      <label class="f"><span>仕入先</span><input id="m_supplier" autocomplete="off"></label>
+      <div class="grid3">
+        <label class="f"><span>1ロットの枚数</span><input id="m_lot" class="n" inputmode="numeric"></label>
+        <label class="f"><span>ロット単価(円)</span><input id="m_lotPrice" class="n" inputmode="decimal"></label>
+        <label class="f"><span>1枚の単価(円)</span><input id="m_unitPrice" class="n" inputmode="decimal" placeholder="空なら自動"></label>
+      </div>
+      <div class="grid3">
+        <label class="f"><span>リードタイム(日)</span><input id="m_lead" class="n" inputmode="numeric"></label>
+        <label class="f"><span>安全在庫(日)</span><input id="m_safety" class="n" inputmode="numeric" placeholder="3"></label>
+        <label class="f"><span>有効</span><select id="m_active"><option>はい</option><option>いいえ</option></select></label>
+      </div>
+      <label class="f"><span>メモ</span><input id="m_memo" autocomplete="off"></label>
+      <div class="row" style="margin-top:12px">
+        <button type="button" id="mCancel">やめる</button>
+        <button type="button" class="pri" id="mSave">保存する</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 履歴 -->
+  <section data-p="hist" hidden>
+    <div class="box">
+      <div class="row"><h2 style="margin:0">最近の動き</h2>
+        <select id="hKind" class="sel" style="flex:0 0 9em;min-height:48px"><option value="">すべて</option><option>入荷</option><option>棚卸</option><option>使用</option><option>ロス</option><option>他用途</option><option>戻し</option></select></div>
+      <ul class="list hist" id="hList"></ul>
+    </div>
+  </section>
+</main>
+
+<div id="live" hidden>
+  <div class="lv-top"><b id="liveTitle"></b><button type="button" id="liveClose">閉じる</button></div>
+  <div class="lv-wrap" id="liveWrap"><video id="liveVideo" playsinline muted autoplay></video><div class="lv-band"></div><div class="lv-line"></div></div>
+  <div class="lv-msg" id="liveMsg">赤い線をバーコードに合わせてください</div>
+</div>
+<script src="zxing-reader.js"></script>
+<script>
+{
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const say = (t, c) => { const e = $('#status'); e.textContent = t || ''; e.className = c || ''; const lv = $('#live'); if (lv && !lv.hidden) $('#liveMsg').textContent = t || '赤い線をバーコードに合わせてください'; };
+window.addEventListener('error', e => say('エラー：' + (e.message || e), 'bad'));
+window.addEventListener('unhandledrejection', e => say('エラー：' + ((e.reason && (e.reason.message || e.reason.name)) || e.reason), 'bad'));
+
+// 合言葉（鍵）はほかの Haco-Logi と同じ。#k= 付きのリンクで1回開けば端末に残る（?k= でも受ける）
+{ const qk = new URLSearchParams(location.search).get('k');
+  if (location.hash.startsWith('#k=')) { localStorage.setItem('box-key', decodeURIComponent(location.hash.slice(3))); history.replaceState(null, '', location.pathname); }
+  else if (qk) { localStorage.setItem('box-key', qk); history.replaceState(null, '', location.pathname); } }
+const SEND_URL = 'https://script.google.com/macros/s/AKfycbwCR6Y3rWF5pzhwpN8HlKLkKyR5QpxT4s4vXaHBv3qtbxSgwu-xFGTn8arPLuav_1nH/exec';
+const LS = {
+  get(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
+};
+const KINDS = ['入荷', '棚卸', '使用', 'ロス', '他用途', '戻し'];
+const PLUS = {'入荷': 1, '戻し': 1};
+const USE_BTNS = [
+  ['ロス', 'ロス：破損・汚れ'], ['ロス', 'ロス：行方不明'],
+  ['他用途', '他用途：返品の詰め直し'], ['他用途', '他用途：社内・本社への発送'],
+  ['他用途', '他用途：VC・FBA の納品箱'], ['他用途', '他用途：その他'],
+  ['戻し', '戻し：使わずに戻した'],
+];
+
+// ---- 端末の日本時間 ----
+function jst(d) {
+  const p = {}; new Intl.DateTimeFormat('en-CA', {timeZone: 'Asia/Tokyo', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23'})
+    .formatToParts(d || new Date()).forEach(x => p[x.type] = x.value);
+  return `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}:${p.second}`;
+}
+const dayStr = d => jst(d).slice(0, 10);
+const newRid = () => 'm-' + jst().replace(/\D/g, '') + '-' + Math.random().toString(36).slice(2, 8);
+
+// ---- 鍵 ----
+let RK = null;
+async function rk() {
+  if (RK) return RK;
+  const k = localStorage.getItem('box-key'); if (!k) return null;
+  const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('haco-logi-read:' + k));
+  return RK = [...new Uint8Array(h)].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+const NOKEY = '合言葉のリンク（#k=…）を1回開いてください（ほかの Haco-Logi と同じリンクで大丈夫です）';
+async function api(body) {
+  const key = await rk(); if (!key) throw new Error(NOKEY);
+  const r = await fetch(SEND_URL, {method: 'POST', body: JSON.stringify(Object.assign({}, body, {rk: key}))});
+  const j = await r.json();
+  if (!j.ok) throw new Error(j.error === 'forbidden' ? '合言葉が違います。合言葉のリンク（#k=…）を開き直してください' : (j.error || '送れませんでした'));
+  return j;
+}
+
+// ---- データ（端末に控えを残す。電波がなくても見られる） ----
+let DATA = LS.get('mat-cache', {master: [], stock: {}, events: [], now: ''});
+let QUEUE = LS.get('mat-queue', []);   // {t:'ev', item} / {t:'master', item}
+const saveQ = () => { LS.set('mat-queue', QUEUE); showQ(); };
+const num = v => (v === '' || v == null || isNaN(Number(v))) ? null : Number(v);
+const active = () => DATA.master.filter(m => m.active !== 'いいえ');
+const mOf = code => DATA.master.find(m => m.code === code);
+const pendEv = () => QUEUE.filter(q => q.t === 'ev').map(q => q.item);
+// 今の在庫＝受け口の在庫＋まだ送れていない記録
+function stockNow() {
+  const st = {};
+  Object.keys(DATA.stock || {}).forEach(c => st[c] = Object.assign({}, DATA.stock[c]));
+  pendEv().slice().sort((a, b) => a.at < b.at ? -1 : a.at > b.at ? 1 : 0).forEach(e => {
+    const s = st[e.code] || (st[e.code] = {stock: 0, counted: '', countedQty: null});
+    const q = Number(e.qty) || 0;
+    if (e.kind === '棚卸') { s.stock = q; s.counted = e.at; s.countedQty = q; } else if (PLUS[e.kind]) s.stock += q; else s.stock -= q;
+  });
+  return st;
+}
+const allEvents = () => (DATA.events || []).map(e => Object.assign({}, e)).concat(pendEv().map(e => Object.assign({pend: true}, e)));
+
+async function load(quiet) {
+  if (!quiet) say('読み込み中…');
+  try {
+    const since = dayStr(new Date(Date.now() - 180 * 864e5));
+    const j = await api({action: 'mat_read', since});
+    DATA = {master: j.master || [], stock: j.stock || {}, events: j.events || [], now: j.now || ''};
+    // まだ送れていない資材の登録は、受け口の値で消さずに上に重ねる（送れたら受け口の値になる）
+    QUEUE.filter(q => q.t === 'master').forEach(q => {
+      const i = DATA.master.findIndex(m => m.code === q.item.code);
+      if (i >= 0) DATA.master[i] = Object.assign({}, DATA.master[i], q.item); else DATA.master.push(Object.assign({}, q.item));
+    });
+    LS.set('mat-cache', DATA);
+    if (!quiet) say('最新にしました（' + (DATA.now || '').slice(5, 16) + '）', 'good');
+  } catch (err) {
+    say((err.message === NOKEY ? '' : '読み込めませんでした。端末の控えを表示しています。') + err.message, 'bad');
+  }
+  renderAll();
+}
+
+// ---- 担当（Haco-Logi Handy と同じ 'hl-name'） ----
+let STAFF = LS.get('hl-staff-cache', []);   // [{name, group}]（Haco-Logi Handy と同じ）
+let NAMES = STAFF.map(x => x.name);
+function fillNames() {
+  const cur = localStorage.getItem('hl-name') || '';
+  const list = STAFF.slice(); if (cur && !NAMES.includes(cur)) list.push({name: cur, group: 'その他'});
+  const order = ['電池屋', 'バイトレ'], groups = [];
+  list.forEach(x => { if (!groups.includes(x.group)) groups.push(x.group); });
+  groups.sort((a, b) => (order.indexOf(a) < 0 ? 9 : order.indexOf(a)) - (order.indexOf(b) < 0 ? 9 : order.indexOf(b)));
+  $('#by').innerHTML = '<option value="">選んでください</option>' +
+    groups.map(g => `<optgroup label="${esc(g)}">` + list.filter(x => x.group === g).map(x => `<option>${esc(x.name)}</option>`).join('') + '</optgroup>').join('') +
+    '<option value="__add">＋ 名前を追加する（一覧にない人）</option>';
+  $('#by').value = cur;
+}
+async function loadNames() {
+  try { const j = await api({action: 'hl_names'}); STAFF = j.staff || (j.names || []).map(n => ({name: n, group: 'その他'})); NAMES = STAFF.map(x => x.name); LS.set('hl-staff-cache', STAFF); } catch (e) {}
+  fillNames();
+}
+$('#by').addEventListener('change', async () => {
+  const v = $('#by').value;
+  if (v !== '__add') { localStorage.setItem('hl-name', v); return; }
+  const n = (prompt('追加する名前を入れてください') || '').trim().slice(0, 20);
+  if (!n) { fillNames(); return; }
+  const g = /^(電池屋|でんちや|1)$/.test((prompt('所属を入れてください（バイトレ／電池屋）', 'バイトレ') || '').trim()) ? '電池屋' : 'バイトレ';
+  try { await api({action: 'hl_name_add', name: n, group: g}); if (!NAMES.includes(n)) { NAMES.push(n); STAFF.push({name: n, group: g}); } LS.set('hl-staff-cache', STAFF); localStorage.setItem('hl-name', n); say('名前を追加しました', 'good'); }
+  catch (e) { say('名前を追加できませんでした（電波のよい所でもう一度）。' + e.message, 'bad'); }
+  fillNames();
+});
+function needName() { const n = localStorage.getItem('hl-name'); if (!n) { say('先に一番上で「担当」を選んでください', 'bad'); $('#by').focus(); window.scrollTo(0, 0); } return n; }
+
+// ---- 送信待ち ----
+function showQ() {
+  const n = QUEUE.length;
+  $('#qbar').hidden = !n;
+  $('#qtext').textContent = `送信待ち ${n} 件（電波が戻ると自動で送ります）`;
+}
+let sending = false;
+async function flush(manual) {
+  if (sending || !QUEUE.length) { if (manual && !QUEUE.length) say('送信待ちはありません', 'good'); return; }
+  sending = true;
+  let sent = 0, bad = [], again = false;
+  try {
+    // 資材の登録を先に（新しいコードの記録が弾かれないように）
+    for (const q of QUEUE.filter(q => q.t === 'master')) {
+      await api({action: 'mat_master_save', item: q.item});
+      QUEUE = QUEUE.filter(x => x !== q); saveQ(); sent++;
+    }
+    const evs = QUEUE.filter(q => q.t === 'ev');
+    for (let i = 0; i < evs.length; i += 100) {
+      const part = evs.slice(i, i + 100);
+      const j = await api({action: 'mat_event', items: part.map(q => q.item)});
+      const b = new Set(j.bad || []);
+      part.forEach(q => { if (b.has(q.item.rid)) bad.push(q.item); });
+      QUEUE = QUEUE.filter(x => !part.includes(x)); saveQ(); sent += part.length - b.size;
+      if (j.stock) DATA.stock = j.stock;
+    }
+    // 受け付けられなかった記録も消さずに端末に控えておく（あとで確かめられるように）
+    if (bad.length) LS.set('mat-rejected', LS.get('mat-rejected', []).concat(bad.map(e => Object.assign({rejectedAt: jst()}, e))).slice(-500));
+    if (bad.length) say(`受け付けられなかった記録が ${bad.length} 件ありました（資材が登録されていないなど）：` + bad.map(e => `${e.code} ${e.kind} ${e.qty}`).join('、'), 'bad');
+    else if (sent) say(`送りました（${sent} 件）`, 'good');
+    await load(true);
+    again = QUEUE.length > 0;   // 送っている間に増えた記録は続けて送る
+  } catch (e) {
+    if (manual) say('まだ送れません（' + e.message + '）。端末に残してあります。', 'bad');
+  } finally { sending = false; showQ(); if (again) setTimeout(() => flush(), 500); }
+}
+$('#qsend').addEventListener('click', () => flush(true));
+window.addEventListener('online', () => flush());
+setInterval(() => flush(), 60000);
+
+function record(items) {
+  items.forEach(it => QUEUE.push({t: 'ev', item: it}));
+  saveQ(); renderAll(); flush();
+}
+
+// ---- 計算 ----
+function calc() {
+  const st = stockNow(), ev = allEvents(), today = dayStr();
+  const from = dayStr(new Date(Date.now() - 13 * 864e5));
+  return active().map(m => {
+    const s = st[m.code] || {stock: 0, counted: ''};
+    const recent = ev.filter(e => e.code === m.code && String(e.at).slice(0, 10) >= from && String(e.at).slice(0, 10) <= today);
+    const used = recent.filter(e => e.kind === '使用' || e.kind === 'ロス' || e.kind === '他用途').reduce((a, e) => a + (Number(e.qty) || 0), 0);
+    const days = new Set(recent.filter(e => e.kind === '使用').map(e => String(e.at).slice(0, 10))).size;
+    const rate = days ? used / days : null;
+    const lead = num(m.lead) || 0, safety = num(m.safety) == null ? 3 : num(m.safety);
+    const now = s.stock;
+    const left = rate ? now / rate : null;
+    const rop = rate ? rate * (lead + safety) : null;
+    const need = rop != null && now <= rop;
+    const lot = num(m.lot), lotPrice = num(m.lotPrice);
+    let lots = null, amount = null;
+    if (rate && lot > 0) {
+      lots = Math.max(0, Math.ceil((rate * (lead + safety + 14) - now) / lot));
+      if (lotPrice != null) amount = lots * lotPrice;
+    }
+    return {m, now, counted: s.counted, rate, left, rop, need, lots, amount, lead, safety, noLead: num(m.lead) == null};
+  }).sort((a, b) => (b.need - a.need) || ((a.left == null ? 1e9 : a.left) - (b.left == null ? 1e9 : b.left)));
+}
+const f1 = v => (Math.round(v * 10) / 10).toLocaleString('ja-JP');
+const yen = v => Math.round(v).toLocaleString('ja-JP') + ' 円';
+const short = at => at ? esc(String(at).slice(5, 16).replace('-', '/')) : '';   // 受け口の at は端末が送った文字なので、innerHTML に入れる前にエスケープ
+
+// ---- 描画 ----
+function renderGuide() {
+  const g = $('#stockGuide');
+  if (DATA.master.length) { g.innerHTML = ''; return; }
+  g.innerHTML = `<div class="guide"><b>まず資材の登録から</b><ol>
+    <li>「資材の登録」で段ボール・封筒などを1つずつ登録します（コード・名前・種類・1ロットの枚数・リードタイム）。</li>
+    <li>「棚卸（数える）」で今ある数を入れます。これが最初の在庫になります。</li>
+    <li>あとは入荷したら「入荷」、壊した・ほかに使ったら「使った・なくした」。ふだんの出荷の分は自動で引かれます。</li></ol></div>`;
+}
+function renderStock() {
+  const rows = calc();
+  $('#stockList').innerHTML = rows.length ? rows.map(r => {
+    const m = r.m;
+    const tag = r.need ? '<span class="tag red">発注</span>' : r.rate == null ? '<span class="tag gray">使用の記録なし</span>' : '';
+    const order = r.need && r.lots != null ? `<div class="order">おすすめ発注：<b>${r.lots} ロット</b>（${(r.lots * num(m.lot)).toLocaleString('ja-JP')} 枚）${r.amount != null ? '・約 ' + yen(r.amount) : ''}${m.supplier ? '・' + esc(m.supplier) : ''}</div>`
+      : r.need ? '<div class="order">発注が必要です（1ロットの枚数が未登録のため数は出せません）</div>' : '';
+    return `<li class="${r.need ? 'need' : ''}"><div class="it"><div class="nm"><b>${esc(m.name)}</b> ${tag}
+      <div class="facts"><span>${esc(m.code)}・${esc(m.type)}</span><span>最後に数えた日 <b>${r.counted ? short(r.counted) : 'まだ'}</b></span>
+      <span>1日あたり <b>${r.rate == null ? '－' : f1(r.rate)}</b></span><span>あと <b>${r.left == null ? '－' : f1(r.left) + ' 日'}</b></span>
+      <span>発注点 <b>${r.rop == null ? '－' : f1(r.rop)}</b>${r.noLead ? '（リードタイム未入力）' : ''}</span></div>${order}</div>
+      <div class="qty">${Number(r.now).toLocaleString('ja-JP')}<small>今の数</small></div></div></li>`;
+  }).join('') : '<li class="note">資材がまだ登録されていません。</li>';
+}
+function fillSelect(sel) {
+  const el = $(sel), cur = el.value;
+  el.innerHTML = '<option value="">選んでください</option>' + active().map(m => `<option value="${esc(m.code)}">${esc(m.name)}（${esc(m.code)}）</option>`).join('');
+  if (active().some(m => m.code === cur)) el.value = cur;
+}
+function renderIn() {
+  fillSelect('#inCode');
+  const m = mOf($('#inCode').value), lot = m && num(m.lot);
+  $('#inInfo').textContent = m ? `今の数 ${(stockNow()[m.code] || {stock: 0}).stock} ・ 1ロット ${lot ? lot + ' 枚' : '未登録'}${m.supplier ? ' ・ ' + m.supplier : ''}` : '';
+  $('#inLots').innerHTML = lot ? [1, 2, 3, 5, 10].map(n => `<button type="button" data-n="${n}">${n}ロット</button>`).join('') : '';
+}
+$('#inCode').addEventListener('change', renderIn);
+$('#inLots').addEventListener('click', e => { const b = e.target.closest('button[data-n]'); if (!b) return; const m = mOf($('#inCode').value); $('#inQty').value = Number(b.dataset.n) * num(m.lot); });
+$('#inSave').addEventListener('click', () => {
+  const by = needName(); if (!by) return;
+  const code = $('#inCode').value, q = num($('#inQty').value);
+  if (!code) { say('資材を選んでください', 'bad'); return; }
+  if (q == null || q <= 0 || q !== Math.floor(q)) { say('入った数を整数で入れてください', 'bad'); return; }
+  record([{rid: newRid(), at: jst(), code, kind: '入荷', qty: q, reason: '', by, memo: $('#inMemo').value.trim()}]);
+  $('#inQty').value = ''; $('#inMemo').value = '';
+  say(`入荷を記録しました：${mOf(code).name} ＋${q}`, 'good');
+});
+
+function renderCount() {
+  const st = stockNow(), keep = {};
+  $$('#countList input').forEach(i => keep[i.dataset.code] = i.value);
+  $('#countList').innerHTML = active().length ? active().map(m => {
+    const s = st[m.code] || {stock: 0, counted: ''};
+    return `<li><div class="row"><div class="nm"><b>${esc(m.name)}</b><div class="note">${esc(m.code)}・記録上の数 <b>${s.stock}</b>${s.counted ? '・前回 ' + short(s.counted) : '・まだ数えていない'}</div></div>
+      <label class="f" style="flex:0 0 8em;margin:0"><span>数えた数</span><input class="n" inputmode="numeric" data-code="${esc(m.code)}" data-rec="${s.stock}" value="${esc(keep[m.code] || '')}"></label></div>
+      <div class="diff" data-diff="${esc(m.code)}"></div></li>`;
+  }).join('') : '<li class="note">資材がまだ登録されていません。先に「資材の登録」をしてください。</li>';
+  $$('#countList input').forEach(showDiff);
+  renderLoss();
+}
+function showDiff(i) {
+  const d = $(`[data-diff="${CSS.escape(i.dataset.code)}"]`), v = num(i.value);
+  if (v == null || i.value === '') { d.textContent = ''; d.className = 'diff'; return; }
+  const x = v - Number(i.dataset.rec);
+  d.textContent = x < 0 ? `差 −${-x} 枚（ロスとして残ります）` : x > 0 ? `差 ＋${x} 枚（記録より多かった）` : '差なし';
+  d.className = 'diff ' + (x < 0 ? 'minus' : x > 0 ? 'plus' : 'zero');
+}
+$('#countList').addEventListener('input', e => { if (e.target.matches('input[data-code]')) showDiff(e.target); });
+$('#countSave').addEventListener('click', () => {
+  const by = needName(); if (!by) return;
+  const items = [], at = jst();
+  for (const i of $$('#countList input')) {
+    if (i.value.trim() === '') continue;
+    const v = num(i.value);
+    if (v == null || v < 0 || v !== Math.floor(v)) { say('数えた数は0以上の整数で入れてください：' + mOf(i.dataset.code).name, 'bad'); i.focus(); return; }
+    items.push({rid: newRid(), at, code: i.dataset.code, kind: '棚卸', qty: v, reason: '', by, memo: ''});
+  }
+  if (!items.length) { say('数えた数を1つ以上入れてください', 'bad'); return; }
+  $$('#countList input').forEach(i => i.value = '');
+  record(items);
+  say(`棚卸を記録しました（${items.length} 資材）`, 'good');
+});
+// ロスの集計：棚卸のたびに「その直前の記録上の数 − 数えた数」。取れている期間の最初の棚卸は基準にするだけ
+function lossList() {
+  const run = {}, out = [];
+  allEvents().sort((a, b) => a.at < b.at ? -1 : a.at > b.at ? 1 : 0).forEach(e => {
+    const q = Number(e.qty) || 0;
+    if (e.kind === '棚卸') { if (run[e.code] != null) out.push({code: e.code, at: e.at, rec: run[e.code], cnt: q, loss: run[e.code] - q}); run[e.code] = q; }
+    else if (run[e.code] != null) run[e.code] += PLUS[e.kind] ? q : -q;
+  });
+  return out;
+}
+function renderLoss() {
+  const L = lossList(), from = dayStr(new Date(Date.now() - 90 * 864e5));
+  if (!L.length) { $('#lossBox').innerHTML = '<p class="note">まだありません（同じ資材を2回以上数えると出ます）。</p>'; return; }
+  const tot = {};
+  L.filter(x => x.at.slice(0, 10) >= from).forEach(x => { const t = tot[x.code] || (tot[x.code] = {loss: 0, n: 0}); t.loss += x.loss; t.n++; });
+  const nm = c => (mOf(c) || {name: c}).name;
+  const unit = c => num((mOf(c) || {}).unitPrice);
+  $('#lossBox').innerHTML = `<div class="note" style="margin-top:8px"><b>最近90日の合計</b></div><table class="loss"><tr><th>資材</th><th class="r">棚卸</th><th class="r">ロス</th><th class="r">金額</th></tr>` +
+    Object.keys(tot).map(c => `<tr><td>${esc(nm(c))}</td><td class="r">${tot[c].n} 回</td><td class="r ${tot[c].loss > 0 ? 'warn' : ''}">${tot[c].loss} 枚</td><td class="r">${unit(c) != null ? yen(tot[c].loss * unit(c)) : '－'}</td></tr>`).join('') + '</table>' +
+    `<div class="note" style="margin-top:10px"><b>棚卸ごと（新しい順）</b></div><table class="loss"><tr><th>日時</th><th>資材</th><th class="r">記録上</th><th class="r">数えた</th><th class="r">差</th></tr>` +
+    L.slice().reverse().slice(0, 50).map(x => `<tr><td>${short(x.at)}</td><td>${esc(nm(x.code))}</td><td class="r">${x.rec}</td><td class="r">${x.cnt}</td><td class="r ${x.loss > 0 ? 'warn' : ''}">${x.loss > 0 ? '−' + x.loss : x.loss < 0 ? '＋' + (-x.loss) : '0'}</td></tr>`).join('') + '</table>';
+}
+
+let useSel = null;
+function renderUse() {
+  $('#useKind').innerHTML = USE_BTNS.map((b, i) => `<button type="button" data-i="${i}" class="${useSel === i ? 'on' : ''}">${esc(b[1])}</button>`).join('');
+  fillSelect('#useCode');
+}
+$('#useKind').addEventListener('click', e => { const b = e.target.closest('button[data-i]'); if (!b) return; useSel = Number(b.dataset.i); renderUse(); });
+$('#useSave').addEventListener('click', () => {
+  const by = needName(); if (!by) return;
+  if (useSel == null) { say('上のボタンで種類を選んでください', 'bad'); return; }
+  const code = $('#useCode').value, q = num($('#useQty').value);
+  if (!code) { say('資材を選んでください', 'bad'); return; }
+  if (q == null || q <= 0 || q !== Math.floor(q)) { say('数を整数で入れてください', 'bad'); return; }
+  const [kind, label] = USE_BTNS[useSel];
+  record([{rid: newRid(), at: jst(), code, kind, qty: q, reason: label, by, memo: $('#useMemo').value.trim()}]);
+  $('#useQty').value = ''; $('#useMemo').value = '';
+  say(`記録しました：${label}・${mOf(code).name} ${kind === '戻し' ? '＋' : '−'}${q}`, 'good');
+});
+
+// ---- 資材の登録 ----
+const MF = ['code', 'name', 'type', 'l', 'w', 'h', 'ship', 'ratio', 'supplier', 'lot', 'lotPrice', 'unitPrice', 'lead', 'safety', 'active', 'memo'];
+let editing = null;
+function renderMaster() {
+  const grp = {};
+  DATA.master.filter(m => m.active !== 'いいえ' && m.ship && m.ship !== 'なし').forEach(m => (grp[m.ship] = grp[m.ship] || []).push(m));
+  const bad = Object.entries(grp).filter(([k, ms]) => ms.length > 1).map(([k, ms]) => [k, ms.reduce((a, m) => a + (num(m.ratio) || 0), 0)]).filter(([k, t]) => Math.abs(t - 100) >= 0.01);
+  const tk = Object.keys(grp);
+  $('#ratioBox').innerHTML = tk.length ? (!bad.length ? `<span class="okc">サイズごとの割合：問題ありません</span>`
+    : `<span class="warn">${bad.map(([k, t]) => esc(/^\d+$/.test(k) ? k + 'サイズ' : k) + ' の割合の合計が ' + f1(t) + '%').join('・')} です。100% になるように直してください。</span>`) +
+    '<div class="note">毎朝の自動の使用は、サイズごとの件数をこの割合で各資材に配っています。</div>' : '';
+  $('#mList').innerHTML = DATA.master.length ? DATA.master.map(m => `<li><div class="it" style="${m.active === 'いいえ' ? 'opacity:.55' : ''}"><div class="nm"><b>${esc(m.name)}</b>
+    <div class="facts"><span>${esc(m.code)}・${esc(m.type)}</span><span>${esc(/^\d+$/.test(m.ship) ? m.ship + 'サイズ' : m.ship)}${m.ratio !== '' && m.ratio != null ? ' ' + esc(m.ratio) + '%' : ''}</span>
+    ${m.l || m.w || m.h ? `<span>${esc(m.l)}×${esc(m.w)}×${esc(m.h)}cm</span>` : ''}<span>1ロット ${esc(m.lot) || '－'} 枚</span>${m.active === 'いいえ' ? '<span>無効</span>' : ''}</div></div>
+    <button type="button" data-edit="${esc(m.code)}" style="flex:0 0 auto">直す</button></div></li>`).join('') : '<li class="note">まだありません。「＋ 新しい資材」から登録してください。</li>';
+}
+function openForm(m) {
+  editing = m ? m.code : null;
+  $('#mTitle').textContent = m ? '資材を直す' : '新しい資材';
+  const d = m || {type: '段ボール', ship: '60', active: 'はい', safety: '3'};
+  MF.forEach(k => { const el = $('#m_' + k); el.value = d[k] == null ? '' : d[k]; });
+  // 1枚の単価が自動の値（ロット単価÷枚数）なら空にしておく（ロット単価を直したら計算し直すため）
+  if (m && num(m.lot) && num(m.lotPrice) != null && num(m.unitPrice) === Math.round(num(m.lotPrice) / num(m.lot) * 100) / 100) $('#m_unitPrice').value = '';
+  $('#m_code').readOnly = !!m;
+  $('#mForm').classList.remove('hidden');
+  $('#mForm').scrollIntoView({block: 'start'});
+}
+$('#mNew').addEventListener('click', () => openForm(null));
+$('#mList').addEventListener('click', e => { const b = e.target.closest('[data-edit]'); if (b) openForm(mOf(b.dataset.edit)); });
+$('#mCancel').addEventListener('click', () => { $('#mForm').classList.add('hidden'); editing = null; });
+$('#mSave').addEventListener('click', () => {
+  const it = {}; MF.forEach(k => it[k] = $('#m_' + k).value.trim());
+  if (!it.code) { say('コードを入れてください', 'bad'); return; }
+  if (!/^[0-9A-Za-z_-]{1,30}$/.test(it.code)) { say('コードは半角の英数字（- と _ も可）30文字までにしてください', 'bad'); return; }
+  if (!it.name) { say('名前を入れてください', 'bad'); return; }
+  for (const k of ['l', 'w', 'h', 'ratio', 'lot', 'lotPrice', 'unitPrice', 'lead', 'safety']) {
+    if (it[k] !== '' && (num(it[k]) == null || num(it[k]) < 0)) { say('数の欄に数字以外が入っています', 'bad'); $('#m_' + k).focus(); return; }
+  }
+  if (!editing && mOf(it.code) && !confirm(`コード ${it.code} はもう登録されています。上書きしますか？`)) return;
+  if (it.safety === '') it.safety = '3';
+  if (it.unitPrice === '' && num(it.lot) && num(it.lotPrice) != null) it.unitPrice_auto = 1;
+  // 端末の控えにもすぐ反映（送れたら受け口の値で置き換わる）
+  const local = Object.assign({}, it);
+  if (local.unitPrice_auto) local.unitPrice = String(Math.round(num(it.lotPrice) / num(it.lot) * 100) / 100);
+  delete local.unitPrice_auto; delete it.unitPrice_auto;
+  const i = DATA.master.findIndex(m => m.code === it.code);
+  if (i >= 0) DATA.master[i] = Object.assign({}, DATA.master[i], local); else DATA.master.push(local);
+  LS.set('mat-cache', DATA);
+  QUEUE.push({t: 'master', item: it}); saveQ();
+  $('#mForm').classList.add('hidden'); editing = null;
+  say(`保存しました：${it.name}`, 'good');
+  renderAll(); flush();
+});
+
+function renderHist() {
+  const k = $('#hKind').value, nm = c => (mOf(c) || {name: c}).name;
+  const ev = allEvents().filter(e => !k || e.kind === k).sort((a, b) => a.at < b.at ? 1 : a.at > b.at ? -1 : 0).slice(0, 300);
+  $('#hList').innerHTML = ev.length ? ev.map(e => {
+    const sign = e.kind === '棚卸' ? '＝' : PLUS[e.kind] ? '＋' : '−';
+    return `<li class="${e.pend ? 'pend' : ''}"><span class="k">${esc(e.kind)}</span><span>${short(e.at)} ${esc(nm(e.code))}<br><span class="note">${[e.reason, e.memo, e.by || (String(e.rid).startsWith('auto-') ? '自動' : ''), e.pend ? '送信待ち' : ''].filter(Boolean).map(esc).join('・')}</span></span><span class="q">${sign}${e.qty}</span></li>`;
+  }).join('') : '<li class="note">まだありません。</li>';
+}
+$('#hKind').addEventListener('change', renderHist);
+
+function renderAll() { renderGuide(); renderStock(); renderIn(); renderCount(); renderUse(); renderMaster(); renderHist(); showQ(); }
+
+// ---- タブ ----
+function tab(t) {
+  $$('#tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.t === t));
+  $$('section[data-p]').forEach(s => s.hidden = s.dataset.p !== t);
+  localStorage.setItem('mat-tab', t);
+}
+$('#tabs').addEventListener('click', e => { const b = e.target.closest('button[data-t]'); if (b) { say(''); tab(b.dataset.t); } });
+$('#reload').addEventListener('click', () => { flush(); load(); loadNames(); });
+
+// ---- バーコード（資材のコード） ----
+let ready = null;
+function zx() { if (!ready) { ZXingWASM.prepareZXingModule({ overrides: { locateFile: (p, pre) => p.endsWith('.wasm') ? new URL('zxing_reader.wasm', document.baseURI).href : pre + p } }); ready = Promise.resolve(); } return ready; }
+async function liveScan(title, formats, onHit) {
+  let st;
+  say('カメラを起動しています…');
+  try {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw { name: 'カメラの機能がこのページに渡されていません' };
+    st = await Promise.race([
+      navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false }),
+      new Promise((_, rej) => setTimeout(() => rej({ name: '6秒待っても許可の画面が出ませんでした' }), 6000))
+    ]);
+    say('');
+  } catch (e) { say('カメラを使えませんでした（' + (e && e.name || e) + '）。一覧から選んでください。', 'bad'); return; }
+  await zx();
+  const ov = $('#live'), v = $('#liveVideo'), wrap = $('#liveWrap');
+  $('#liveTitle').textContent = title; $('#liveMsg').textContent = '赤い線をバーコードに合わせてください';
+  v.srcObject = st; ov.hidden = false;
+  try { await v.play(); } catch (e) {}
+  const cv = document.createElement('canvas'), cx = cv.getContext('2d', { willReadFrequently: true });
+  let stop = false, timer = 0;
+  const end = () => { stop = true; clearTimeout(timer); st.getTracks().forEach(t => t.stop()); v.srcObject = null; ov.hidden = true; };
+  $('#liveClose').onclick = end;
+  const tick = async () => {
+    if (stop) return;
+    if (v.videoWidth) {
+      const w = v.videoWidth, h = v.videoHeight, bh = Math.round(h * 0.35), y = Math.round((h - bh) / 2);
+      cv.width = w; cv.height = bh; cx.drawImage(v, 0, y, w, bh, 0, 0, w, bh);
+      try {
+        const r = await ZXingWASM.readBarcodes(cx.getImageData(0, 0, w, bh), { formats, maxNumberOfSymbols: 1, tryHarder: true });
+        const t = (r.find(x => x.isValid !== false) || {}).text;
+        if (t) { if (navigator.vibrate) navigator.vibrate(60); wrap.classList.add('hit'); end(); onHit(t.trim()); return; }
+      } catch (e) {}
+    }
+    timer = setTimeout(tick, 120);
+  };
+  tick();
+}
+$$('.scan').forEach(b => b.addEventListener('click', () => {
+  const sel = '#' + b.dataset.for;
+  liveScan('資材のバーコード', ['Code128', 'Code39', 'QRCode', 'EAN-13', 'EAN-8', 'ITF', 'DataMatrix'], t => {
+    const m = active().find(x => x.code === t);
+    if (!m) { say(`コード「${t}」の資材は登録されていません`, 'bad'); return; }
+    $(sel).value = m.code; $(sel).dispatchEvent(new Event('change')); say(m.name + ' を選びました', 'good');
+  });
+}));
+
+// ---- はじめ ----
+fillNames();
+renderAll();
+tab(localStorage.getItem('mat-tab') || 'stock');
+if (!localStorage.getItem('box-key')) say(NOKEY, 'bad');
+else { loadNames(); load(true).then(() => flush()); }
+}
+</script>
+</body>
+</html>
