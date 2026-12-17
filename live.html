@@ -131,6 +131,7 @@ h2 { font-size: 17px; margin: 0 0 10px; }
 // 鍵はHaco-Logiと同じ（#k=… 付きのリンクを1回開けば端末に入る。# 以降はサーバーに送られない）
 // 12/17 Fire TV（Silk）で #k= が残らないことがあったので ?k= でも受ける。端末に保存できないときは URL の値をそのまま使う
 let MEMKEY = '';
+const KDIAG = { q: new URLSearchParams(location.search).has('k'), h: location.hash.startsWith('#k='), s: false };
 function getKey() { try { return localStorage.getItem('box-key') || MEMKEY; } catch (e) { return MEMKEY; } }
 (() => {
   const qs = new URLSearchParams(location.search);
@@ -139,6 +140,7 @@ function getKey() { try { return localStorage.getItem('box-key') || MEMKEY; } ca
   MEMKEY = k;
   let saved = false;
   try { localStorage.setItem('box-key', k); saved = localStorage.getItem('box-key') === k; } catch (e) {}
+  KDIAG.s = saved;
   if (saved) { qs.delete('k'); const q = qs.toString().replace(/=(&|$)/g, '$1'); history.replaceState(null, '', location.pathname + (q ? '?' + q : '')); }
 })();
 const $ = id => document.getElementById(id);
@@ -195,7 +197,7 @@ const madeOf = d => (d && d.made) ? String(d.made).replace(' ', 'T') : '';
 let busy = false;
 async function load() {
   const k = getKey();
-  if (!k) { $('app').innerHTML = '<div class="empty">合言葉のリンク（#k=…）を1回開いてください（Haco-Logi と同じリンクで大丈夫です）</div>'; return; }
+  if (!k) { $('app').innerHTML = '<div class="empty">合言葉のリンク（#k=…）を1回開いてください（Haco-Logi と同じリンクで大丈夫です）<br><small>版 1217c／URL の k：' + (KDIAG.q ? 'あり' : 'なし') + '／# の k：' + (KDIAG.h ? 'あり' : 'なし') + '／保存：' + (KDIAG.s ? 'できた' : 'できない') + '</small></div>'; return; }
   if (busy) return; busy = true;
   try {
     let a = null, g = null, aErr = false;
