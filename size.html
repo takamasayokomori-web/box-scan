@@ -172,7 +172,7 @@ let LIST = []; try { LIST = JSON.parse(localStorage.getItem('size-list') || '[]'
 let REC = []; try { REC = JSON.parse(localStorage.getItem(QKEY) || '[]'); } catch (e) {}
 const saveRec = () => { try { localStorage.setItem(QKEY, JSON.stringify(REC)); } catch (e) {} };
 // 12/15 横森さん「名前は選択式に」「佐藤、市倉、廣田」「新しく追加する機能も」。追加した名前はこの端末に残る
-const BASE_NAMES = ['佐藤', '市倉', '廣田', '田中', '高政'];
+const BASE_NAMES = ['佐藤', '市倉', '廣田', '田中', '隆政'];
 let EXTRA = []; try { EXTRA = JSON.parse(localStorage.getItem('size-names') || '[]'); } catch (e) {}
 function fillNames(sel) {
   const names = [...BASE_NAMES, ...EXTRA.filter(n => !BASE_NAMES.includes(n))];
