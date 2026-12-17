@@ -40,7 +40,7 @@ header { display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; margi
 h1 { font-size: 26px; margin: 0; }
 .sub { color: var(--text-secondary); font-size: 15px; }
 .stale { color: var(--bad); font-weight: 700; }
-/* 最終更新（12/17：受け口から20秒ごとに読む。3分以内＝普通・3〜10分＝黄・10分超＝赤） */
+/* 最終更新（12/17：データは5分ごとに作り直す。7分以内＝普通・7〜15分＝黄・15分超＝赤） */
 .fresh { font-size: 22px; font-weight: 700; padding: 4px 12px; border-radius: 10px; font-variant-numeric: tabular-nums; }
 .fresh.warn { background: var(--warn-bg); color: var(--warn); }
 .fresh.bad { background: var(--bad-bg); color: var(--bad); }
@@ -291,8 +291,10 @@ const ago = d => Math.max(0, Math.floor((new Date() - d) / 60000));
 // 最終更新の表示と、便の処理中・取れていないソースのお知らせ
 function freshness(now) {
   const made = pd(D.made), age = ago(made), el = $('made');
-  el.className = 'fresh' + (age > 10 ? ' bad' : age > 3 ? ' warn' : '');
-  el.textContent = `最終更新 ${age}分前（${hhmm(made.getHours() * 60 + made.getMinutes())}）` + (age > 10 ? '　止まっています' : '');
+  // 12/17 横森さん：作り直しは5分ごと。現場で「反映されない」とならないよう、5分ごとであることと次の更新の目安を出す
+  el.className = 'fresh' + (age > 15 ? ' bad' : age > 7 ? ' warn' : '');
+  const nx = made.getHours() * 60 + made.getMinutes() + 5;
+  el.textContent = `最終更新 ${age}分前（${hhmm(made.getHours() * 60 + made.getMinutes())}）・5分ごとに更新` + (age > 15 ? '　止まっています' : age <= 5 ? `（次は ${hhmm(nx)} ごろ）` : '');
   const notes = [];
   const al = pd(D.airlogi_at);
   if (D.batch_running && al && made - al >= 60000)
