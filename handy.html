@@ -53,6 +53,25 @@ td .memo{display:block;font-size:12px;color:var(--mut);white-space:normal}
 .tag.free{background:#eef1f1;color:var(--mut)}
 .hidden{display:none!important}
 .bad-note{color:var(--red);font-weight:600}
+#pick{position:sticky;top:0;z-index:20;background:var(--pan);border:1px solid var(--accb);border-radius:0 0 12px 12px;padding:8px 10px 6px;margin:0 -4px 0;box-shadow:0 4px 10px rgba(0,0,0,.12)}
+#pick .prow{display:flex;gap:6px;align-items:flex-end}
+#pGo{flex:0 0 auto;min-height:48px;padding:0 12px;font-size:17px}
+#pick .pf{flex:1;display:flex;flex-direction:column}
+#pick .pf .note{font-size:12px;line-height:1.3}
+#pick .inp{min-height:48px;font-size:18px;padding:0 8px}
+#bulkMsg{min-height:20px;margin:6px 0 0;font-weight:600;font-size:14px}
+#bulkMsg.bad{color:var(--red)} #bulkMsg.good{color:var(--ok)}
+.dd{position:absolute;left:10px;right:10px;z-index:30;background:#fff;border:1px solid #888c8c;border-radius:8px;max-height:min(50vh,320px);overflow-y:auto;box-shadow:0 6px 16px rgba(0,0,0,.2)}
+.dd .opt{display:block;width:100%;text-align:left;border:0;border-top:1px solid var(--rule);border-radius:0;min-height:44px;padding:6px 10px;background:#fff;font-size:17px}
+.dd .opt:first-child{border-top:0}
+.dd .opt.on{background:#e7f4f5}
+.dd .opt[aria-disabled="true"]{color:#999;background:#f4f4f4;cursor:not-allowed}
+.dd .opt small{font-size:13px;color:var(--mut);margin-left:6px}
+.dd .opt small.who{color:var(--red)}
+.dd .gh{font-size:12px;color:var(--mut);padding:6px 10px 2px;background:#fafafa;border-top:1px solid var(--rule)}
+#bulkList td{vertical-align:middle}
+#bulkList tr.just td{background:#fff4c4}
+#bulkList tr.just td:first-child{box-shadow:inset 4px 0 0 var(--acc)}
 </style>
 </head>
 <body>
@@ -124,19 +143,33 @@ td .memo{display:block;font-size:12px;color:var(--mut);white-space:normal}
 
   <!-- ===== みんなの状況（リーダー用） ===== -->
   <section id="paneAll" class="hidden">
-    <!-- 12/17 横森さん「バイトレの管理者に朝やらせる」：1台の端末から全部のハンディの担当をまとめて登録する -->
-    <div class="box" id="bulkBox">
-      <h2 style="font-size:18px">朝の割り当て（まとめて登録）</h2>
-      <p class="note" id="bulkHelp" style="margin:4px 0 8px">ハンディごとに使う人を選んで「まとめて登録」を押してください。「（空き）」にすると、その人の分は終わりにします。途中で持ち替えたときも、ここで直せます。</p>
-      <p class="note hidden" id="bulkSrc" style="margin:0 0 8px"></p>
-      <div id="bulkList"></div>
-      <button type="button" class="lnk hidden" id="masterReload">端末一覧・シフトを読み直す</button>
-      <div class="row" id="bulkAddRow" style="margin-top:8px">
-        <input id="bulkAddIn" class="inp" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="ハンディを足す（例：936）">
-        <button type="button" class="sec" id="bulkAddGo" style="flex:0 0 auto;min-height:52px">追加</button>
+    <!-- 12/17 横森さん「一番上が選び窓（固定）。端末と名前を選んで確定したら、下にどんどん足していく」 -->
+    <div id="pick" role="group" aria-label="朝の割り当て">
+      <div class="prow">
+        <div class="pf" style="flex:0 0 30%">
+          <label for="pDev" class="note">端末</label>
+          <input id="pDev" class="inp" role="combobox" aria-expanded="false" aria-controls="pDevList" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="text" placeholder="例 888">
+        </div>
+        <div class="pf">
+          <label for="pName" class="note">使う人</label>
+          <input id="pName" class="inp" role="combobox" aria-expanded="false" aria-controls="pNameList" autocomplete="off" spellcheck="false" placeholder="名前" maxlength="20">
+        </div>
+        <button type="button" class="pri" id="pGo">確定</button>
       </div>
-      <button type="button" class="pri big" id="bulkGo" style="margin-top:12px">まとめて登録</button>
+      <div class="dd hidden" id="pDevList" role="listbox" aria-label="端末の候補"></div>
+      <div class="dd hidden" id="pNameList" role="listbox" aria-label="名前の候補"></div>
+      <div class="row hidden" id="pGrpRow" style="margin-top:6px">
+        <span class="note" style="flex:1 1 auto">一覧にない名前です。所属：</span>
+        <select id="pGrp" class="inp" style="flex:0 0 auto;width:auto;min-height:44px" aria-label="所属"><option>バイトレ</option><option>電池屋</option><option>その他</option></select>
+      </div>
       <p id="bulkMsg" role="status"></p>
+    </div>
+    <div class="box" id="bulkBox">
+      <h2 style="font-size:18px">今日の割り当て</h2>
+      <p class="note" id="bulkHelp" style="margin:4px 0 0">上で端末と名前を選んで「確定」を押すと、ここに足されます。持ち替えたときも、上で選び直せば前の分は自動で終わります。</p>
+      <p class="note hidden" id="bulkSrc" style="margin:4px 0 0"></p>
+      <div id="bulkList" style="margin-top:8px"></div>
+      <button type="button" class="lnk hidden" id="masterReload">端末一覧・シフトを読み直す</button>
     </div>
     <div class="box">
       <div class="row">
@@ -361,7 +394,7 @@ function flush() {
     }
     return { sent, err };
   })();
-  FLUSHING.finally(() => { FLUSHING = null; render(); });
+  FLUSHING.finally(() => { FLUSHING = null; render(); drawBulk(); });
   return FLUSHING;
 }
 async function act(kind) {
@@ -414,7 +447,7 @@ async function loadAll() {
     const j = await api({ action: 'handy_now', date: today() });
     LAST_ALL = j; HOLD = j.holders || {}; LS.set('hl-holders', HOLD);
     drawAll(); drawBulk(); render();
-    if (!BMODE || (MASTER && MASTER.date !== today()) || (MASTER_RETRY && !BULK_DIRTY)) loadMaster(!!(MASTER && MASTER.date !== today()));
+    if (!BMODE || (MASTER && MASTER.date !== today()) || MASTER_RETRY) loadMaster(!!(MASTER && MASTER.date !== today()));
   } catch (e) {
     $('#allTime').textContent = e.nokey ? '合言葉のリンク（#k=…）を1回開いてください' : '読み込めませんでした（' + (e.message || e) + '）。少しして「更新」を押してください';
     if (!BMODE) loadMaster();
@@ -443,252 +476,34 @@ function drawAll() {
 }
 $('#allReload').addEventListener('click', loadAll);
 
-// ---- 朝の割り当て（まとめて登録） ----
-// 静岡で動いているハンディ（12/17 のエアロジ操作ログから）。足した番号は端末に残す
-const BASE_HANDIES = ['k-handy02', 'k-handy03', 'k-handy05', 'k-handy06', 'k-handy07', 'k-handy930', 'k-handy932', 'k-handy933', 'k-handy934', 'k-handy935'];
-let HLIST = LS.get('hl-handy-list', BASE_HANDIES);
-let BULK_DIRTY = false;   // 選びかけの間は 60秒ごとの読み直しで消さない
+// ---- 12/17 朝の割り当て：上の選び窓で「端末」と「名前」を選んで確定 → 下の「今日の割り当て」に足していく ----
+// 横森さん「一番上が検索窓（固定）。プルダウンで選んで確定したら、確定したのがどんどん下に追加されていく」
+// 番号は管理番号（a888 など・端末のテプラの番号）。エアロジの ID（k-handy…）は画面に出さない。
+// 端末一覧は受け口の hl_master（佐藤さんの「貸出スマホ」）から。読めないときはここの一覧を使う。
 const bmsg = (t, c) => { const e = $('#bulkMsg'); e.textContent = t || ''; e.className = c || ''; };
-const hnum = k => { const m = String(k).match(/(\d+)$/); return m ? +m[1] : 1e9; };
-function bulkOptions(v) {
-  const list = STAFF.slice(); if (v && !list.some(x => x.name === v)) list.push({name: v, group: 'その他'});
-  const order = ['バイトレ', '電池屋'], groups = [];
-  list.forEach(x => { if (!groups.includes(x.group)) groups.push(x.group); });
-  groups.sort((a, b) => (order.indexOf(a) < 0 ? 9 : order.indexOf(a)) - (order.indexOf(b) < 0 ? 9 : order.indexOf(b)));
-  return '<option value="">（空き）</option>' +
-    groups.map(g => `<optgroup label="${esc(g)}">` + list.filter(x => x.group === g).map(x => `<option${x.name === v ? ' selected' : ''}>${esc(x.name)}</option>`).join('') + '</optgroup>').join('') +
-    '<option value="__add">＋ 一覧にない人</option>';
-}
-function drawBulkOld(force) {
-  const h = holders(), keys = new Set(HLIST);
-  Object.keys(h).forEach(k => keys.add(k));
-  ((LAST_ALL && LAST_ALL.today) || []).forEach(x => x.handy && keys.add(x.handy));
-  const ks = [...keys].sort((a, b) => hnum(a) - hnum(b) || (a < b ? -1 : 1));
-  $('#bulkList').innerHTML = '<table><thead><tr><th>ハンディ</th><th>使う人</th></tr></thead><tbody>' + ks.map(k =>
-    `<tr><td class="n" style="vertical-align:middle"><b>${esc(showHandy(k))}</b></td><td><select class="inp bsel" data-h="${esc(k)}">${bulkOptions(h[k] ? h[k].name : '')}</select></td></tr>`).join('') + '</tbody></table>';
-}
-$('#bulkList').addEventListener('change', async e => {
-  const sel = e.target.closest('select.bsel'); if (!sel) return;
-  BULK_DIRTY = true;
-  if (sel.value !== '__add') return;
-  const n = (prompt('名前を入れてください（一覧にない人）') || '').replace(/[\r\n\t]/g, ' ').trim().slice(0, 20);
-  if (!n) { sel.value = ''; return; }
-  if (!NAMES.includes(n)) {
-    const g = /^(電池屋|でんちや)$/.test((prompt('所属を入れてください（バイトレ／電池屋／その他）', 'バイトレ') || '').trim()) ? '電池屋' : 'バイトレ';
-    STAFF.push({name: n, group: g}); NAMES.push(n); LS.set('hl-staff-cache', STAFF);
-    qAdd({ action: 'hl_name_add', rid: newRid(), name: n, group: g });
-  }
-  // 選びかけの他の行を保ったまま、名前の一覧だけ足す
-  document.querySelectorAll('select.bsel').forEach(s => { const v = s === sel ? n : s.value; s.innerHTML = bulkOptions(v === '__add' ? '' : v); });
-  flush();
-});
-function bulkAdd() {
-  const k = normHandy($('#bulkAddIn').value);
-  if (!k) { bmsg('番号が読めませんでした。数字だけ（例：936）で入れてください', 'bad'); return; }
-  if (!HLIST.includes(k)) { HLIST.push(k); LS.set('hl-handy-list', HLIST); }
-  $('#bulkAddIn').value = ''; bmsg('', '');
-  const keep = {}; document.querySelectorAll('select.bsel').forEach(s => keep[s.dataset.h] = s.value);
-  drawBulkOld(true);
-  document.querySelectorAll('select.bsel').forEach(s => { if (keep[s.dataset.h] != null) s.innerHTML = bulkOptions(keep[s.dataset.h]); });
-}
-$('#bulkAddGo').addEventListener('click', bulkAdd);
-$('#bulkAddIn').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); bulkAdd(); } });
-$('#bulkGo').addEventListener('click', () => bulkGoGrid());
-async function bulkGoOld() {
-  const h = holders(), want = {};
-  document.querySelectorAll('select.bsel').forEach(s => { want[s.dataset.h] = s.value === '__add' ? '' : s.value; });
-  // 同じ人を2台に選んでいないか
-  const seen = {};
-  for (const k in want) { const n = want[k]; if (!n) continue; if (seen[n]) { bmsg(`${n}さんが ${showHandy(seen[n])} と ${showHandy(k)} の2台に選ばれています。1台にしてください`, 'bad'); return; } seen[n] = k; }
-  const ends = [], starts = [];
-  for (const k in want) {
-    const cur = h[k] ? h[k].name : '', n = want[k];
-    if (n === cur) continue;
-    if (!n && cur) ends.push({ action: 'handy_end', handy: k, name: cur });
-    else if (n) starts.push({ action: 'handy_start', handy: k, name: n });
-  }
-  if (!ends.length && !starts.length) { bmsg('変わったところはありません', ''); return; }
-  // 空きにする分を1秒先に入れる（同じ時刻だと順番が前後するため）
-  const tEnd = jst(new Date(Date.now() - 1000)), tStart = jst();
-  ends.forEach(x => qAdd(Object.assign(x, { rid: newRid(), at: tEnd })));
-  starts.forEach(x => qAdd(Object.assign(x, { rid: newRid(), at: tStart })));
-  $('#bulkGo').disabled = true; bmsg('送信しています…', '');
-  const r = await flush();
-  $('#bulkGo').disabled = false;
-  const left = QUEUE.length;
-  const sum = `使いはじめ ${starts.length} 台・空きにした ${ends.length} 台`;
-  if (!left) { bmsg(`登録しました（${sum}・${hm(tStart)}）`, 'good'); BULK_DIRTY = false; loadAll(); }
-  else bmsg(`${sum}。電波が悪いので ${left} 件は端末に残しています（あとで自動で送ります）` + (r.err && r.err.message ? `：${r.err.message}` : ''), 'bad');
-  render();
-}
-
-// ---- 12/17 朝の割り当て（シフトの人ごとに端末を選ぶ） ----
-// 横森さん：毎朝バイトレの管理者が、今日のシフトの人ごとに使う端末（佐藤さんの「貸出スマホ」の管理番号）を選んで登録する。
-// 端末一覧とシフトは受け口の hl_master から。受け口が古い・読めないときは上の作り（ハンディごとに名前を選ぶ）に戻る。
-// handy に入れる値は、端末にエアロジID（k-handy…）があればその ID、無ければ管理番号。管理番号は device でも送る。
 let MASTER = null;        // hl_master の結果（今日の分）
-let BMODE = '';           // '' 読み込み中 / 'new' シフト×端末 / 'old' ハンディ×名前
-let XROWS = 1;            // 「シフトにない人」の行の数
-const dHandy = d => d.airlogi || d.no;
-const devBy = no => ((MASTER && MASTER.devices) || []).find(d => d.no === no);
-const devLabel = d => `${d.no}（${d.model || '機種不明'}）` + (d.airlogi ? ` ${showHandy(d.airlogi)}` : '');
+let BMODE = '';           // '' 読み込み中 / 'new' 端末一覧あり / 'old' 受け口が古い・読めない
+let MASTER_ERR = '';
+let MASTER_RETRY = false; // 電波で端末一覧を読めなかった（次の読み直しで試す）
 async function loadMaster(refresh) {
   try {
     const j = await api(Object.assign({ action: 'hl_master' }, refresh ? { refresh: true } : {}));
     if (!j.devices) throw Object.assign(new Error('古い受け口'), { server: true });
     MASTER = j; BMODE = 'new'; MASTER_ERR = ''; MASTER_RETRY = false; LS.set('hl-master', j);
   } catch (e) {
-    // 電波が悪いだけなら、今日すでに読んだ分を使う。受け口が古い・読めないなら前の作りに戻す
+    // 電波が悪いだけなら、今日すでに読んだ分を使う。受け口が古い・読めないならここの一覧（DEVS0）を使う
     const c = LS.get('hl-master', null);
     if (!e.server && !e.nokey && c && c.date === today()) { MASTER = c; BMODE = 'new'; }
     else {
       MASTER = null; BMODE = 'old';
       MASTER_ERR = e.server && e.code === 'devices' ? '端末一覧を読めません' + (e.data && e.data.reason ? `（${e.data.reason}）` : '') : '';
-      // 電波で読めなかったとき（受け口が古いのではない）は、次の読み直し（60秒ごと）でもう一度試す
       MASTER_RETRY = !e.server && !e.nokey;
     }
   }
-  drawBulk(true);
+  drawBulk();
 }
-let MASTER_ERR = '';
-let MASTER_RETRY = false;   // 電波で端末一覧を読めなかった（選びかけでなければ次の読み直しで試す）
-// 今の持ち主（handy をキー）→ 端末の選択肢の値（管理番号。端末一覧で引けない古い記録は '__h:' + handy）
-function holdValue(k, x) {
-  const ds = (MASTER && MASTER.devices) || [];
-  const d = ds.find(d => dHandy(d) === k) || (x && x.device ? ds.find(d => d.no === x.device) : null) || ds.find(d => d.no === k);
-  return d ? d.no : '__h:' + k;
-}
-function devOptions(v) {
-  const ds = (MASTER && MASTER.devices) || [], h = holders();
-  let o = '<option value="">（使わない）</option>';
-  if (v && v.startsWith('__h:')) o += `<option value="${esc(v)}" selected>${esc(showHandy(v.slice(4)))}（端末一覧にない番号）</option>`;
-  o += ds.map(d => {
-    const who = h[dHandy(d)] ? h[dHandy(d)].name : '';
-    const lab = devLabel(d) + (d.ng ? `　使えない：${d.ngWhy || '備考を見てください'}` : '') + (who ? `　いま：${who}` : '');
-    return `<option value="${esc(d.no)}"${d.no === v ? ' selected' : ''}${d.ng && d.no !== v ? ' disabled' : ''}>${esc(lab)}</option>`;
-  }).join('');
-  return o;
-}
-function xNameOptions(v) {
-  const list = STAFF.slice(); if (v && !list.some(x => x.name === v)) list.push({ name: v, group: 'その他' });
-  const order = ['バイトレ', '電池屋'], groups = [];
-  list.forEach(x => { if (!groups.includes(x.group)) groups.push(x.group); });
-  groups.sort((a, b) => (order.indexOf(a) < 0 ? 9 : order.indexOf(a)) - (order.indexOf(b) < 0 ? 9 : order.indexOf(b)));
-  return '<option value="">名前</option>' +
-    groups.map(g => `<optgroup label="${esc(g)}">` + list.filter(x => x.group === g).map(x => `<option${x.name === v ? ' selected' : ''}>${esc(x.name)}</option>`).join('') + '</optgroup>').join('') +
-    '<option value="__add">＋ 一覧にない人</option>';
-}
-function drawBulkNew() {
-  const h = holders(), sh = MASTER.shift || [];
-  const mine = n => { const k = Object.keys(h).find(k => h[k].name === n); return k ? holdValue(k, h[k]) : ''; };
-  const inShift = new Set(sh.map(p => p.name));
-  const src = $('#bulkSrc');
-  src.textContent = (sh.length ? `${MASTER.shiftLabel || ''} のシフト ${sh.length} 人` : (MASTER.shiftReason || '今日のシフトを読めませんでした')) +
-    `・端末 ${(MASTER.devices || []).length} 台（${hm(MASTER.read) || '－'} に読み込み）` +
-    (MASTER.hasAirlogiCol ? '' : '。端末一覧にエアロジIDの列がまだ無いので、管理番号で記録します');
-  src.className = sh.length ? 'note' : 'note bad-note';
-  const row = (p, sub) => `<tr><td class="nm" style="vertical-align:middle"><b>${esc(p.name)}</b>${sub ? `<span class="memo">${esc(sub)}</span>` : ''}</td>` +
-    `<td><select class="inp dsel" data-n="${esc(p.name)}" aria-label="${esc(p.name)}さんの端末">${devOptions(mine(p.name))}</select></td></tr>`;
-  let html = '<table><thead><tr><th>名前</th><th>端末</th></tr></thead><tbody>';
-  ['フル', '午前', '午後', 'その他'].forEach(g => {
-    const ps = sh.filter(p => p.group === g); if (!ps.length) return;
-    html += `<tr><th colspan="2" style="padding-top:12px">${esc(g)}</th></tr>` + ps.map(p => row(p, p.kind)).join('');
-  });
-  // シフトにないのに今ハンディを持っている人（外すときはここで「使わない」に）
-  const others = [...new Set(Object.keys(h).map(k => h[k].name))].filter(n => !inShift.has(n));
-  if (others.length) html += '<tr><th colspan="2" style="padding-top:12px">シフトにない人（いま使用中）</th></tr>' + others.map(n => row({ name: n }, '')).join('');
-  html += '<tr><th colspan="2" style="padding-top:12px">＋ シフトにない人を足す</th></tr>';
-  for (let i = 0; i < XROWS; i++) html += `<tr class="xrow"><td><select class="inp xname" aria-label="足す人の名前">${xNameOptions('')}</select></td>` +
-    `<td><select class="inp xdev" aria-label="足す人の端末">${devOptions('')}</select></td></tr>`;
-  html += '</tbody></table><button type="button" class="lnk" id="xMore">＋ もう1人足す</button>';
-  $('#bulkList').innerHTML = html;
-}
-function drawBulkPrev(force) {
-  if (BULK_DIRTY && !force) return;
-  const isNew = BMODE === 'new' && MASTER;
-  $('#bulkAddRow').classList.toggle('hidden', isNew);
-  $('#bulkSrc').classList.toggle('hidden', !isNew && !MASTER_ERR);
-  $('#masterReload').classList.toggle('hidden', !BMODE);
-  $('#bulkHelp').textContent = isNew
-    ? '今日のシフトの人ごとに、使う端末を選んで「まとめて登録」を押してください。端末を選ばなかった人は登録しません（今日は使わない）。途中で持ち替えたときも、ここで直せます。'
-    : 'ハンディごとに使う人を選んで「まとめて登録」を押してください。「（空き）」にすると、その人の分は終わりにします。途中で持ち替えたときも、ここで直せます。';
-  if (!BMODE) { $('#bulkList').innerHTML = '<p class="note">端末一覧とシフトを読み込んでいます…</p>'; return; }
-  if (isNew) return drawBulkNew();
-  if (MASTER_ERR) { $('#bulkSrc').textContent = MASTER_ERR + '。ハンディごとに名前を選ぶ形で登録できます'; $('#bulkSrc').className = 'note bad-note'; }
-  drawBulkOld(force);
-}
-$('#masterReload').addEventListener('click', () => { BULK_DIRTY = false; BMODE = ''; drawBulk(true); loadMaster(true); });
-$('#bulkList').addEventListener('click', e => {
-  if (e.target.id !== 'xMore') return;
-  const keep = [...document.querySelectorAll('tr.xrow')].map(r => [r.querySelector('.xname').value, r.querySelector('.xdev').value]);
-  const dv = {}; document.querySelectorAll('select.dsel').forEach(s => dv[s.dataset.n] = s.value);
-  XROWS++; drawBulkNew();
-  document.querySelectorAll('select.dsel').forEach(s => { if (dv[s.dataset.n] != null) s.innerHTML = devOptions(dv[s.dataset.n]); });
-  [...document.querySelectorAll('tr.xrow')].forEach((r, i) => { if (keep[i]) { r.querySelector('.xname').innerHTML = xNameOptions(keep[i][0]); r.querySelector('.xdev').innerHTML = devOptions(keep[i][1]); } });
-});
-$('#bulkList').addEventListener('change', e => {
-  if (!e.target.closest('select.dsel, select.xname, select.xdev')) return;
-  BULK_DIRTY = true;
-  const sel = e.target.closest('select.xname');
-  if (!sel || sel.value !== '__add') return;
-  const n = (prompt('名前を入れてください（一覧にない人）') || '').replace(/[\r\n\t]/g, ' ').trim().slice(0, 20);
-  if (!n) { sel.value = ''; return; }
-  if (!NAMES.includes(n)) {
-    const g = /^(電池屋|でんちや)$/.test((prompt('所属を入れてください（バイトレ／電池屋／その他）', 'バイトレ') || '').trim()) ? '電池屋' : 'バイトレ';
-    STAFF.push({ name: n, group: g }); NAMES.push(n); LS.set('hl-staff-cache', STAFF);
-    qAdd({ action: 'hl_name_add', rid: newRid(), name: n, group: g });
-    flush();
-  }
-  document.querySelectorAll('select.xname').forEach(s => { const v = s === sel ? n : s.value; s.innerHTML = xNameOptions(v === '__add' ? '' : v); });
-});
-async function bulkGoNew() {
-  const h = holders(), want = [], seenName = {}, seenDev = {}, seenHandy = {};
-  document.querySelectorAll('select.dsel').forEach(s => want.push({ name: s.dataset.n, dev: s.value }));
-  for (const r of document.querySelectorAll('tr.xrow')) {
-    const n = r.querySelector('.xname').value, d = r.querySelector('.xdev').value;
-    if (!n || n === '__add') { if (d) { bmsg('「シフトにない人を足す」で端末だけ選ばれています。名前も選んでください', 'bad'); return; } continue; }
-    if (!d) { bmsg(`${n}さんの端末を選んでください（使わないなら名前を「名前を選ぶ」に戻してください）`, 'bad'); return; }
-    want.push({ name: n, dev: d, extra: true });
-  }
-  for (const w of want) {
-    if (seenName[w.name] && (w.extra || seenName[w.name].extra)) { bmsg(`${w.name}さんが2回入っています。1回にしてください`, 'bad'); return; }
-    seenName[w.name] = w;
-    if (!w.dev) continue;
-    if (seenDev[w.dev]) { const d = devBy(w.dev); bmsg(`${d ? devLabel(d) : showHandy(w.dev.replace(/^__h:/, ''))} が ${seenDev[w.dev]}さん と ${w.name}さん の2人に選ばれています。1人にしてください`, 'bad'); return; }
-    seenDev[w.dev] = w.name;
-    const d = devBy(w.dev);
-    // 端末一覧で同じエアロジIDが2台に付いていると、受け口では同じハンディになる（あとの人が前の人を終わりにしてしまう）
-    const hk = w.dev.startsWith('__h:') ? w.dev.slice(4) : (d ? dHandy(d) : w.dev);
-    if (seenHandy[hk] && seenHandy[hk].dev !== w.dev) { bmsg(`${showHandy(hk)} が端末一覧で2台（${seenHandy[hk].dev.replace(/^__h:/, '')}・${w.dev.replace(/^__h:/, '')}）に付いています。${seenHandy[hk].name}さんか ${w.name}さんの端末を変えるか、端末一覧のエアロジIDを直してください`, 'bad'); return; }
-    seenHandy[hk] = { dev: w.dev, name: w.name };
-    if (d && d.ng) { const cur = Object.keys(h).find(k => h[k].name === w.name); if (!cur || holdValue(cur, h[cur]) !== w.dev) { bmsg(`${devLabel(d)} は使えない端末です（${d.ngWhy}）。別の端末を選んでください`, 'bad'); return; } }
-  }
-  const ends = [], starts = [];
-  for (const w of want) {
-    const curs = Object.keys(h).filter(k => h[k].name === w.name);
-    let handy = '', device = '';
-    if (w.dev.startsWith('__h:')) { handy = w.dev.slice(4); device = (h[handy] && h[handy].device) || ''; }
-    else if (w.dev) { const d = devBy(w.dev); handy = d ? dHandy(d) : w.dev; device = w.dev; }
-    if (handy) { if (!curs.includes(handy)) starts.push({ action: 'handy_start', handy, device, name: w.name }); }
-    else curs.forEach(k => ends.push({ action: 'handy_end', handy: k, device: h[k].device || '', name: w.name }));
-  }
-  if (!ends.length && !starts.length) { bmsg('変わったところはありません', ''); return; }
-  const tEnd = jst(new Date(Date.now() - 1000)), tStart = jst();
-  ends.forEach(x => qAdd(Object.assign(x, { rid: newRid(), at: tEnd })));
-  starts.forEach(x => qAdd(Object.assign(x, { rid: newRid(), at: tStart })));
-  $('#bulkGo').disabled = true; bmsg('送信しています…', '');
-  const r = await flush();
-  $('#bulkGo').disabled = false;
-  const left = QUEUE.length;
-  const sum = `使いはじめ ${starts.length} 人・使わないにした ${ends.length} 人`;
-  if (!left) { bmsg(`登録しました（${sum}・${hm(tStart)}）`, 'good'); BULK_DIRTY = false; XROWS = 1; loadAll(); }
-  else bmsg(`${sum}。電波が悪いので ${left} 件は端末に残しています（あとで自動で送ります）` + (r.err && r.err.message ? `：${r.err.message}` : ''), 'bad');
-  render();
-}
+$('#masterReload').addEventListener('click', () => { BMODE = ''; drawBulk(); loadMaster(true); });
 
-// ---- 12/17 横森さん：朝の割り当ては「1行＝1台」で、端末と名前をどちらもプルダウンで選ぶ。番号は管理番号（a888 など・端末のテプラの番号） ----
-// エアロジの ID（k-handy…）は画面に出さない。作業ログとの対応は集計の側で引く。
-// 端末一覧は受け口の hl_master（佐藤さんの「貸出スマホ」）から。読めないときはここの一覧を使う。
 const DEVS0 = [
   { no: 'a887', model: 'AQUOS' }, { no: 'a888', model: 'AQUOS' }, { no: 'a889', model: 'AQUOS' },
   { no: 'a929', model: 'AQUOS' }, { no: 'a930', model: 'AQUOS' }, { no: 'a932', model: 'AQUOS' },
@@ -701,108 +516,184 @@ const gDevs = () => (MASTER && MASTER.devices && MASTER.devices.length) ? MASTER
 function gNoOf(k, x) {
   if (x && x.device) return x.device;
   const d = gDevs().find(d => d.no === k || (d.airlogi && d.airlogi === k));
-  return d ? d.no : k;
+  return d ? d.no : String(k || '').replace(/^k-handy/, '');
 }
-let GROWS = null;
-function gRowsFromHolders() {
-  const h = holders();
-  const rows = Object.keys(h).map(k => ({ dev: gNoOf(k, h[k]), name: h[k].name }));
-  rows.sort((a, b) => a.dev.localeCompare(b.dev));
-  const n = Math.max(rows.length + 2, 5);
-  while (rows.length < n) rows.push({ dev: '', name: '' });
-  return rows;
+const shiftNames = () => ((MASTER && MASTER.shift) || []).map(p => p.name);
+const knownName = n => NAMES.includes(n) || shiftNames().includes(n);
+const zen2han = s => String(s || '').replace(/[０-９Ａ-Ｚａ-ｚ]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0));
+const qNorm = s => zen2han(s).toLowerCase().replace(/\s+/g, '');
+// 端末の候補：管理番号に打った文字が入っているもの（「888」→ a888）
+function devCands(q) {
+  q = qNorm(q);
+  const c = gDevs().filter(d => !q || d.no.toLowerCase().includes(q) || (d.airlogi && d.airlogi.toLowerCase() === normHandy(q)));
+  // 番号がぴったりのもの（「888」→ a888）を先に
+  return q ? c.filter(d => sameNo(d, q)).concat(c.filter(d => !sameNo(d, q))) : c;
 }
-function gDevOpts(v, h) {
-  const ds = gDevs().slice();
-  if (v && !ds.some(d => d.no === v)) ds.push({ no: v, model: '前の記録' });
-  const who = {}; Object.keys(h).forEach(k => { who[gNoOf(k, h[k])] = h[k].name; });
-  return '<option value="">端末</option>' + ds.map(d => {
-    const lab = d.no + (d.model && !/^AQUOS$/.test(d.model) ? `（${d.model}）` : '') + (d.ng ? `　使えない：${d.ngWhy || ''}` : '') + (who[d.no] ? `　いま：${who[d.no]}` : '');
-    return `<option value="${esc(d.no)}"${d.no === v ? ' selected' : ''}${d.ng && d.no !== v ? ' disabled' : ''}>${esc(lab)}</option>`;
-  }).join('');
+// 「888」「a888」「Ａ８８８」のどれでも a888 とみなす（a1888 とは別）
+const sameNo = (d, q) => d.no.toLowerCase() === q || d.no.toLowerCase().replace(/^[a-z]+/, '') === q.replace(/^[a-z]+/, '') && /^\d+$/.test(q.replace(/^[a-z]+/, ''));
+// 打った文字から端末を1台に決める（決まらなければ理由を返す）
+function resolveDev(v) {
+  const q = qNorm(v); if (!q) return { err: '端末を選んでください' };
+  const ex = gDevs().find(d => d.no.toLowerCase() === q) || (gDevs().filter(d => sameNo(d, q)).length === 1 ? gDevs().find(d => sameNo(d, q)) : null);
+  if (ex) return { d: ex };
+  const c = devCands(q), ok = c.filter(d => !d.ng);
+  if (ok.length === 1) return { d: ok[0] };
+  if (!ok.length && c.length === 1) return { d: c[0] };
+  if (!c.length) return { err: `「${v}」の端末が見つかりません。一覧から選んでください` };
+  return { err: `「${v}」に当たる端末が ${ok.length} 台あります（${ok.map(d => d.no).join('・')}）。一覧から選んでください` };
 }
-function gNameOpts(v) {
-  const shift = ((MASTER && MASTER.shift) || []).map(p => p.name);
-  const list = STAFF.slice(); if (v && !list.some(x => x.name === v) && !shift.includes(v)) list.push({ name: v, group: 'その他' });
+function whoHas() { const h = holders(), w = {}; Object.keys(h).forEach(k => { w[gNoOf(k, h[k])] = h[k].name; }); return w; }
+
+// ---- 自作のプルダウン（打って絞り込める） ----
+function ddOpen(id, html) {
+  const box = $('#' + id); box.innerHTML = html; box.classList.toggle('hidden', !html);
+  // 入力欄のすぐ下に出す
+  const inp = id === 'pDevList' ? $('#pDev') : $('#pName');
+  box.style.top = (inp.offsetTop + inp.offsetHeight + 2) + 'px';
+  inp.setAttribute('aria-expanded', html ? 'true' : 'false');
+}
+function ddClose() { ['pDevList', 'pNameList'].forEach(id => $('#' + id).classList.add('hidden')); $('#pDev').setAttribute('aria-expanded', 'false'); $('#pName').setAttribute('aria-expanded', 'false'); }
+function drawDevList() {
+  const w = whoHas(), c = devCands($('#pDev').value);
+  if (!c.length) return ddOpen('pDevList', `<div class="gh">「${esc($('#pDev').value)}」に当たる端末はありません</div>`);
+  ddOpen('pDevList', c.map(d => {
+    const sub = (d.model && !/^AQUOS$/.test(d.model) ? `<small>${esc(d.model)}</small>` : '') +
+      (d.ng ? `<small>使えない：${esc(d.ngWhy || '備考を見てください')}</small>` : '') + (w[d.no] ? `<small class="who">いま：${esc(w[d.no])}</small>` : '');
+    return `<button type="button" class="opt" role="option" data-v="${esc(d.no)}"${d.ng ? ' aria-disabled="true"' : ''}><b>${esc(d.no)}</b>${sub}</button>`;
+  }).join(''));
+}
+function drawNameList() {
+  const q = qNorm($('#pName').value), raw = $('#pName').value.trim();
+  const h = holders(), mine = {}; Object.keys(h).forEach(k => { mine[h[k].name] = gNoOf(k, h[k]); });
+  const hit = n => !q || qNorm(n).includes(q);
+  const item = n => `<button type="button" class="opt" role="option" data-v="${esc(n)}">${esc(n)}${mine[n] ? `<small class="who">いま：${esc(mine[n])}</small>` : ''}</button>`;
+  const shift = shiftNames(), seen = new Set(shift);
+  let html = '';
+  const s1 = shift.filter(hit); if (s1.length) html += '<div class="gh">今日のシフト</div>' + s1.map(item).join('');
   const order = ['バイトレ', '電池屋'], groups = [];
-  list.forEach(x => { if (!groups.includes(x.group)) groups.push(x.group); });
+  STAFF.forEach(x => { if (!groups.includes(x.group)) groups.push(x.group); });
   groups.sort((a, b) => (order.indexOf(a) < 0 ? 9 : order.indexOf(a)) - (order.indexOf(b) < 0 ? 9 : order.indexOf(b)));
-  let o = '<option value="">名前</option>';
-  if (shift.length) o += '<optgroup label="今日のシフト">' + shift.map(n => `<option${n === v ? ' selected' : ''}>${esc(n)}</option>`).join('') + '</optgroup>';
-  o += groups.map(g => `<optgroup label="${esc(g)}">` + list.filter(x => x.group === g && !shift.includes(x.name))
-    .map(x => `<option${x.name === v ? ' selected' : ''}>${esc(x.name)}</option>`).join('') + '</optgroup>').join('');
-  return o + '<option value="__add">＋ 一覧にない人</option>';
-}
-function gRead() { return [...document.querySelectorAll('#bulkList tr.grow')].map(r => ({ dev: r.querySelector('.gdev').value, name: r.querySelector('.gname').value })); }
-function drawBulk(force) {
-  if (BULK_DIRTY && !force) return;
-  if (!GROWS || !BULK_DIRTY) GROWS = gRowsFromHolders();
-  const h = holders();
-  $('#bulkAddRow').classList.add('hidden');
-  $('#masterReload').classList.toggle('hidden', !BMODE);
-  $('#bulkHelp').textContent = '1行に1台ずつ、端末（テプラの番号）と使う人を選んで「まとめて登録」を押してください。使わない端末は空のままで大丈夫です。途中で持ち替えたときも、ここで直せます。';
-  const sh = (MASTER && MASTER.shift) || [];
-  $('#bulkSrc').classList.remove('hidden');
-  $('#bulkSrc').className = 'note';
-  $('#bulkSrc').textContent = MASTER ? (sh.length ? `今日のシフト ${sh.length} 人を名前の上に出しています` : (MASTER.shiftReason || '今日のシフトは読めませんでした')) : '名前はスタッフ一覧から選べます';
-  let html = '<table style="table-layout:fixed;width:100%"><thead><tr><th style="width:42%">端末</th><th>名前</th></tr></thead><tbody>';
-  html += GROWS.map(r => `<tr class="grow"><td><select class="inp gdev" aria-label="端末" style="width:100%">${gDevOpts(r.dev, h)}</select></td>` +
-    `<td><select class="inp gname" aria-label="使う人" style="width:100%">${gNameOpts(r.name)}</select></td></tr>`).join('');
-  html += '</tbody></table><button type="button" class="lnk" id="gMore">＋ 行を足す</button>';
-  $('#bulkList').innerHTML = html;
-}
-$('#bulkList').addEventListener('click', e => {
-  if (e.target.id !== 'gMore') return;
-  GROWS = gRead(); GROWS.push({ dev: '', name: '' }); BULK_DIRTY = true; drawBulk(true);
-});
-$('#bulkList').addEventListener('change', e => {
-  const sel = e.target.closest('select.gname, select.gdev'); if (!sel) return;
-  BULK_DIRTY = true; GROWS = gRead();
-  if (!sel.classList.contains('gname') || sel.value !== '__add') return;
-  const n = (prompt('名前を入れてください（一覧にない人）') || '').replace(/[\r\n\t]/g, ' ').trim().slice(0, 20);
-  const i = [...document.querySelectorAll('#bulkList select.gname')].indexOf(sel);
-  if (!n) { GROWS[i].name = ''; drawBulk(true); return; }
-  if (!NAMES.includes(n)) {
-    const g = /^(電池屋|でんちや)$/.test((prompt('所属を入れてください（バイトレ／電池屋／その他）', 'バイトレ') || '').trim()) ? '電池屋' : 'バイトレ';
-    STAFF.push({ name: n, group: g }); NAMES.push(n); LS.set('hl-staff-cache', STAFF);
-    qAdd({ action: 'hl_name_add', rid: newRid(), name: n, group: g }); flush();
-  }
-  GROWS[i].name = n; drawBulk(true);
-});
-async function bulkGoGrid() {
-  const rows = gRead(), want = {}, byName = {};
-  for (const r of rows) {
-    if (r.name === '__add') r.name = '';
-    if (!r.dev && !r.name) continue;
-    if (!r.dev) { bmsg(`${r.name}さんの端末を選んでください`, 'bad'); return; }
-    if (!r.name) { bmsg(`${r.dev} の使う人を選んでください（使わないなら「端末を選ぶ」に戻してください）`, 'bad'); return; }
-    if (want[r.dev]) { bmsg(`${r.dev} が ${want[r.dev]}さん と ${r.name}さん の2人に選ばれています。1人にしてください`, 'bad'); return; }
-    if (byName[r.name]) { bmsg(`${r.name}さんが ${byName[r.name]} と ${r.dev} の2台に入っています。1台にしてください`, 'bad'); return; }
-    const d = gDevs().find(d => d.no === r.dev);
-    const h0 = holders(), had = Object.keys(h0).some(k => gNoOf(k, h0[k]) === r.dev && h0[k].name === r.name);
-    if (d && d.ng && !had) { bmsg(`${r.dev} は使えない端末です（${d.ngWhy || ''}）。別の端末を選んでください`, 'bad'); return; }
-    want[r.dev] = r.name; byName[r.name] = r.dev;
-  }
-  const h = holders(), ends = [], starts = [], keep = {};
-  Object.keys(h).forEach(k => {
-    const no = gNoOf(k, h[k]);
-    if (want[no] === h[k].name) keep[no] = true;
-    else ends.push({ action: 'handy_end', handy: k, device: h[k].device || no, name: h[k].name });
+  groups.forEach(g => {
+    const ns = STAFF.filter(x => x.group === g && !seen.has(x.name) && hit(x.name)).map(x => x.name);
+    ns.forEach(n => seen.add(n));
+    if (ns.length) html += `<div class="gh">${esc(g)}</div>` + ns.map(item).join('');
   });
-  Object.keys(want).forEach(no => { if (!keep[no]) starts.push({ action: 'handy_start', handy: no, device: no, name: want[no] }); });
-  if (!ends.length && !starts.length) { bmsg('変わったところはありません', ''); return; }
-  const tEnd = jst(new Date(Date.now() - 1000)), tStart = jst();
-  ends.forEach(x => qAdd(Object.assign(x, { rid: newRid(), at: tEnd })));
-  starts.forEach(x => qAdd(Object.assign(x, { rid: newRid(), at: tStart })));
-  $('#bulkGo').disabled = true; bmsg('送信しています…', '');
-  const r = await flush();
-  $('#bulkGo').disabled = false;
-  const left = QUEUE.length;
-  const sum = `使いはじめ ${starts.length} 台・使いおわり ${ends.length} 台`;
-  if (!left) { bmsg(`登録しました（${sum}・${hm(tStart)}）`, 'good'); BULK_DIRTY = false; GROWS = null; loadAll(); }
-  else bmsg(`${sum}。電波が悪いので ${left} 件は端末に残しています（あとで自動で送ります）` + (r.err && r.err.message ? `：${r.err.message}` : ''), 'bad');
-  render();
+  if (raw && !knownName(raw)) html += `<button type="button" class="opt" role="option" data-add="1" data-v="${esc(raw)}">＋「${esc(raw)}」を新しく足す</button>`;
+  ddOpen('pNameList', html);
 }
+function syncGrp() { const n = $('#pName').value.trim(); $('#pGrpRow').classList.toggle('hidden', !n || knownName(n)); }
+$('#pDev').addEventListener('focus', () => { $('#pNameList').classList.add('hidden'); drawDevList(); });
+$('#pDev').addEventListener('input', () => { bmsg('', ''); drawDevList(); });
+$('#pName').addEventListener('focus', () => { $('#pDevList').classList.add('hidden'); drawNameList(); });
+$('#pName').addEventListener('input', () => { bmsg('', ''); drawNameList(); syncGrp(); });
+// 候補を押したとき（入力欄からフォーカスが外れる前に拾う）
+['pDevList', 'pNameList'].forEach(id => $('#' + id).addEventListener('pointerdown', e => e.preventDefault()));
+$('#pDevList').addEventListener('click', e => {
+  const b = e.target.closest('.opt'); if (!b) return;
+  if (b.getAttribute('aria-disabled') === 'true') { const d = gDevs().find(d => d.no === b.dataset.v); bmsg(`${b.dataset.v} は使えない端末です（${(d && d.ngWhy) || '備考を見てください'}）`, 'bad'); return; }
+  $('#pDev').value = b.dataset.v; ddClose(); bmsg('', ''); $('#pName').focus();
+});
+$('#pNameList').addEventListener('click', e => {
+  const b = e.target.closest('.opt'); if (!b) return;
+  $('#pName').value = b.dataset.v; ddClose(); syncGrp(); ADD_OK = b.dataset.add ? b.dataset.v : '';
+  if (b.dataset.add) $('#pGrp').focus(); else $('#pGo').focus();
+});
+$('#pDev').addEventListener('keydown', e => {
+  if (e.key !== 'Enter') return; e.preventDefault();
+  const r = resolveDev($('#pDev').value);
+  if (r.d && !r.d.ng) { $('#pDev').value = r.d.no; ddClose(); bmsg('', ''); $('#pName').focus(); }
+  else bmsg(r.d ? `${r.d.no} は使えない端末です（${r.d.ngWhy || '備考を見てください'}）` : r.err, 'bad');
+});
+$('#pName').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); ddClose(); pickGo(); } });
+document.addEventListener('pointerdown', e => { if (!e.target.closest('#pick')) ddClose(); });
+$('#pick').addEventListener('keydown', e => { if (e.key === 'Escape') ddClose(); });
+document.addEventListener('focusin', e => { if (!e.target.closest('#pick')) ddClose(); });
+$('#pGo').addEventListener('click', () => { ddClose(); pickGo(); });
+
+let LAST_ADD = '';   // 確定した直後の端末（一覧で目立たせる）
+let SEND_SEQ = 0;    // 続けて確定したとき、前の確定の結果で新しいメッセージを上書きしない
+let ADD_OK = '';     // 「＋新しく足す」を押して決めた名前（確かめ直さない）
+async function sendAll(list, okMsg) {
+  const seq = ++SEND_SEQ;
+  const tEnd = jst(new Date(Date.now() - 1000)), tStart = jst();
+  // 終わりにする分を1秒先に入れる（同じ時刻だと順番が前後するため）
+  list.forEach(x => qAdd(Object.assign(x, { rid: newRid(), at: x.action === 'handy_end' ? tEnd : tStart })));
+  drawBulk(); render();
+  bmsg('送信しています…', '');
+  const r = await flush();
+  const left = list.filter(x => QUEUE.some(q => q.rid === x.rid)).length;
+  if (seq !== SEND_SEQ) { drawBulk(); render(); return !left; }
+  if (!left) bmsg(okMsg, 'good');
+  else if (r.err && r.err.nokey) bmsg(okMsg + '。合言葉のリンク（#k=…）を1回開いてください（記録は端末に残しています）', 'bad');
+  else bmsg(okMsg + '。電波が悪いので、記録は端末に残しています（あとで自動で送ります）' + (r.err && r.err.server ? `：${r.err.message}` : ''), 'bad');
+  drawBulk(); render();
+  if (!left) loadAll();   // いまの持ち主・今日の記録も新しくする
+  return !left;
+}
+async function pickGo() {
+  const r = resolveDev($('#pDev').value);
+  if (!r.d) { bmsg(r.err, 'bad'); $('#pDev').focus(); return; }
+  const dev = r.d.no, name = $('#pName').value.replace(/[\r\n\t]/g, ' ').trim().slice(0, 20);
+  $('#pDev').value = dev;
+  if (!name) { bmsg('使う人の名前を選んでください', 'bad'); $('#pName').focus(); return; }
+  const h = holders(), keys = Object.keys(h);
+  const onDev = keys.filter(k => gNoOf(k, h[k]) === dev);
+  if (onDev.some(k => h[k].name === name)) { bmsg(`もう登録されています（${dev}・${name}さん）`, ''); clearPick(); return; }
+  if (r.d.ng) { bmsg(`${dev} は使えない端末です（${r.d.ngWhy || '備考を見てください'}）。別の端末を選んでください`, 'bad'); $('#pDev').focus(); return; }
+  if (!knownName(name) && ADD_OK !== name) {
+    const like = NAMES.concat(shiftNames()).filter((n, i, a) => a.indexOf(n) === i && (qNorm(n).includes(qNorm(name)) || qNorm(name).includes(qNorm(n))));
+    if (like.length) { bmsg(`「${name}」は一覧にありません。候補（${like.slice(0, 3).join('・')}）から選ぶか、新しい人なら「＋新しく足す」を押してください`, 'bad'); $('#pName').focus(); return; }
+    if (!confirm(`「${name}」さんは一覧にない名前です。所属「${$('#pGrp').value || 'その他'}」で新しく足しますか？`)) { bmsg('足すのをやめました。名前を選び直してください', ''); $('#pName').focus(); return; }
+  }
+  const list = [];
+  const prev = onDev.map(k => h[k].name);
+  if (prev.length && !confirm(`${dev} は ${prev.join('・')}さんが使っています。${name}さんに替えますか？`)) { bmsg('替えるのをやめました', ''); return; }
+  onDev.forEach(k => list.push({ action: 'handy_end', handy: k, device: h[k].device || dev, name: h[k].name }));
+  // その人が別の端末を持っていたら、その端末は終わりにする
+  const other = keys.filter(k => h[k].name === name && gNoOf(k, h[k]) !== dev);
+  other.forEach(k => list.push({ action: 'handy_end', handy: k, device: h[k].device || gNoOf(k, h[k]), name }));
+  if (!knownName(name)) {
+    const g = $('#pGrp').value || 'その他';
+    STAFF.push({ name, group: g }); NAMES.push(name); LS.set('hl-staff-cache', STAFF);
+    qAdd({ action: 'hl_name_add', rid: newRid(), name, group: g });
+  }
+  list.push({ action: 'handy_start', handy: dev, device: dev, name });
+  LAST_ADD = dev;
+  const msg = `${dev} を ${name}さんにしました（${hm(jst())}〜）` +
+    (prev.length ? `。${prev.join('・')}さんの分は終わりにしました` : '') +
+    (other.length ? `。${name}さんの ${other.map(k => gNoOf(k, h[k])).join('・')} は終わりにしました` : '');
+  clearPick();
+  await sendAll(list, msg);
+}
+function clearPick() { ADD_OK = ''; $('#pDev').value = ''; $('#pName').value = ''; $('#pGrpRow').classList.add('hidden'); ddClose(); $('#pDev').focus(); ddClose(); }
+
+// 今日の割り当て：使いはじめの時刻の順（確定したものが下に足されていく）
+function drawBulk() {
+  $('#masterReload').classList.toggle('hidden', !BMODE);
+  const sh = (MASTER && MASTER.shift) || [], src = $('#bulkSrc');
+  src.classList.remove('hidden');
+  if (MASTER_ERR) { src.textContent = MASTER_ERR + '。この画面の端末一覧で登録できます'; src.className = 'note bad-note'; }
+  else { src.textContent = !BMODE ? '端末一覧とシフトを読み込んでいます…' : MASTER ? (sh.length ? `今日のシフト ${sh.length} 人を名前の上に出しています` : (MASTER.shiftReason || '今日のシフトは読めませんでした')) : '名前はスタッフ一覧から選べます'; src.className = 'note'; }
+  const h = holders();
+  const rows = Object.keys(h).map(k => ({ k, no: gNoOf(k, h[k]), name: h[k].name, since: h[k].since || '' }))
+    .sort((a, b) => (a.since < b.since ? -1 : a.since > b.since ? 1 : 0));
+  const pend = new Set(QUEUE.filter(q => q.action === 'handy_start').map(q => q.handy));
+  $('#bulkList').innerHTML = !rows.length ? '<p class="note">まだだれも登録されていません。</p>' :
+    '<table><thead><tr><th>端末</th><th>名前</th><th>から</th><th></th></tr></thead><tbody>' + rows.map(r =>
+      `<tr class="arow${r.no === LAST_ADD ? ' just' : ''}" data-k="${esc(r.k)}"><td class="n"><b>${esc(r.no)}</b></td><td class="nm">${esc(r.name)}${pend.has(r.k) ? ' <span class="tag">送信待ち</span>' : ''}</td>` +
+      `<td class="n">${esc(hm(r.since))}</td><td style="text-align:right"><button type="button" class="ungo" style="min-height:40px;padding:0 10px">外す</button></td></tr>`).join('') + '</tbody></table>';
+  // 開いているプルダウンの「いま：」を新しくする
+  if (!$('#pDevList').classList.contains('hidden')) drawDevList();
+  if (!$('#pNameList').classList.contains('hidden')) drawNameList();
+}
+$('#bulkList').addEventListener('click', async e => {
+  const b = e.target.closest('button.ungo'); if (!b) return;
+  const k = b.closest('tr').dataset.k, h = holders(), x = h[k]; if (!x) return;
+  const no = gNoOf(k, x);
+  if (!confirm(`${no}（${x.name}さん）を外しますか？`)) return;
+  LAST_ADD = '';
+  await sendAll([{ action: 'handy_end', handy: k, device: x.device || no, name: x.name }], `${no}（${x.name}さん）を外しました`);
+});
 
 // ---- タブ ----
 let TAB = new URLSearchParams(location.search).has('leader') ? 'all' : 'me';
