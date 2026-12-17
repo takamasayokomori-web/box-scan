@@ -174,13 +174,31 @@ const saveRec = () => { try { localStorage.setItem(QKEY, JSON.stringify(REC)); }
 // 12/15 横森さん「名前は選択式に」「佐藤、市倉、廣田」「新しく追加する機能も」。追加した名前はこの端末に残る
 const BASE_NAMES = ['佐藤', '市倉', '廣田', '田中', '隆政'];
 let EXTRA = []; try { EXTRA = JSON.parse(localStorage.getItem('size-names') || '[]'); } catch (e) {}
+// 12/17 横森さん「名前が違う」：名前はハンディ・資材と同じ一覧（受け口の hl_names）を使う。読めないときは前に読めた一覧→ BASE_NAMES
+let STAFF = []; try { STAFF = JSON.parse(localStorage.getItem('hl-staff-cache') || '[]'); } catch (e) {}
 function fillNames(sel) {
-  const names = [...BASE_NAMES, ...EXTRA.filter(n => !BASE_NAMES.includes(n))];
-  $('#by').innerHTML = '<option value="">選んでください</option>' + names.map(n => `<option>${esc(n)}</option>`).join('') + '<option value="__add">＋ 名前を追加する</option>';
+  const base = STAFF.length ? STAFF.map(x => x.name) : BASE_NAMES;
+  const names = [...base, ...EXTRA.filter(n => !base.includes(n))];
+  const groups = {}; (STAFF.length ? STAFF : base.map(n => ({name: n, group: ''}))).forEach(x => (groups[x.group || ''] = groups[x.group || ''] || []).push(x.name));
+  const extra = EXTRA.filter(n => !base.includes(n));
+  if (extra.length) groups['この端末で追加'] = extra;
+  const opts = Object.entries(groups).map(([g, ns]) => { const o = ns.map(n => `<option>${esc(n)}</option>`).join(''); return g ? `<optgroup label="${esc(g)}">${o}</optgroup>` : o; }).join('');
+  $('#by').innerHTML = '<option value="">選んでください</option>' + opts + '<option value="__add">＋ 名前を追加する</option>';
   const v = sel || localStorage.getItem('size-by');
   if (names.includes(v)) $('#by').value = v;
 }
 fillNames();
+(async () => {
+  try {
+    const k = localStorage.getItem('box-key'); if (!k) return;
+    const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('haco-logi-read:' + k));
+    const rk = [...new Uint8Array(h)].map(b => b.toString(16).padStart(2, '0')).join('');
+    const r = await fetch(SEND_URL, { method: 'POST', body: JSON.stringify({ action: 'hl_names', rk }) });
+    const j = await r.json();
+    const st = j.staff || (j.names || []).map(n => ({name: n, group: ''}));
+    if (j.ok !== false && st.length) { STAFF = st; localStorage.setItem('hl-staff-cache', JSON.stringify(st)); fillNames($('#by').value || null); }
+  } catch (e) {}
+})();
 $('#by').addEventListener('change', () => {
   if ($('#by').value !== '__add') { localStorage.setItem('size-by', $('#by').value); return; }
   const n = (prompt('追加する名前を入れてください') || '').trim().slice(0, 20);
