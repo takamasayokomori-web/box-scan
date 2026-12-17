@@ -148,11 +148,11 @@ td .memo{display:block;font-size:12px;color:var(--mut);white-space:normal}
       <div class="prow">
         <div class="pf" style="flex:0 0 30%">
           <label for="pDev" class="note">端末</label>
-          <input id="pDev" class="inp" role="combobox" aria-expanded="false" aria-controls="pDevList" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="text" placeholder="例 888">
+          <select id="pDev" class="inp"></select>
         </div>
         <div class="pf">
           <label for="pName" class="note">使う人</label>
-          <input id="pName" class="inp" role="combobox" aria-expanded="false" aria-controls="pNameList" autocomplete="off" spellcheck="false" placeholder="名前" maxlength="20">
+          <select id="pName" class="inp"></select>
         </div>
         <button type="button" class="pri" id="pGo">確定</button>
       </div>
@@ -554,60 +554,34 @@ function ddOpen(id, html) {
 }
 function ddClose() { ['pDevList', 'pNameList'].forEach(id => $('#' + id).classList.add('hidden')); $('#pDev').setAttribute('aria-expanded', 'false'); $('#pName').setAttribute('aria-expanded', 'false'); }
 function drawDevList() {
-  const w = whoHas(), c = devCands($('#pDev').value);
-  if (!c.length) return ddOpen('pDevList', `<div class="gh">「${esc($('#pDev').value)}」に当たる端末はありません</div>`);
-  ddOpen('pDevList', c.map(d => {
-    const sub = (d.model && !/^AQUOS$/.test(d.model) ? `<small>${esc(d.model)}</small>` : '') +
-      (d.ng ? `<small>使えない：${esc(d.ngWhy || '備考を見てください')}</small>` : '') + (w[d.no] ? `<small class="who">いま：${esc(w[d.no])}</small>` : '');
-    return `<button type="button" class="opt" role="option" data-v="${esc(d.no)}"${d.ng ? ' aria-disabled="true"' : ''}><b>${esc(d.no)}</b>${sub}</button>`;
-  }).join(''));
+  const sel = $('#pDev'), v = sel.value, w = whoHas();
+  sel.innerHTML = '<option value="">端末</option>' + gDevs().map(d => {
+    const lab = d.no + (d.model && !/^AQUOS$/.test(d.model) ? `（${d.model}）` : '') + (d.ng ? `　使えない：${d.ngWhy || ''}` : '') + (w[d.no] ? `　いま：${w[d.no]}` : '');
+    return `<option value="${esc(d.no)}"${d.ng ? ' disabled' : ''}>${esc(lab)}</option>`;
+  }).join('');
+  sel.value = v;
 }
 function drawNameList() {
-  const q = qNorm($('#pName').value), raw = $('#pName').value.trim();
+  const sel = $('#pName'), v = sel.value;
   const h = holders(), mine = {}; Object.keys(h).forEach(k => { mine[h[k].name] = gNoOf(k, h[k]); });
-  const hit = n => !q || qNorm(n).includes(q);
-  const item = n => `<button type="button" class="opt" role="option" data-v="${esc(n)}">${esc(n)}${mine[n] ? `<small class="who">いま：${esc(mine[n])}</small>` : ''}</button>`;
+  const item = n => `<option value="${esc(n)}">${esc(n)}${mine[n] ? `　いま：${esc(mine[n])}` : ''}</option>`;
   const shift = shiftNames(), seen = new Set(shift);
-  let html = '';
-  const s1 = shift.filter(hit); if (s1.length) html += '<div class="gh">今日のシフト</div>' + s1.map(item).join('');
+  let html = '<option value="">使う人</option>';
+  if (shift.length) html += '<optgroup label="今日のシフト">' + shift.map(item).join('') + '</optgroup>';
   const order = ['バイトレ', '電池屋'], groups = [];
   STAFF.forEach(x => { if (!groups.includes(x.group)) groups.push(x.group); });
   groups.sort((a, b) => (order.indexOf(a) < 0 ? 9 : order.indexOf(a)) - (order.indexOf(b) < 0 ? 9 : order.indexOf(b)));
   groups.forEach(g => {
-    const ns = STAFF.filter(x => x.group === g && !seen.has(x.name) && hit(x.name)).map(x => x.name);
+    const ns = STAFF.filter(x => x.group === g && !seen.has(x.name)).map(x => x.name);
     ns.forEach(n => seen.add(n));
-    if (ns.length) html += `<div class="gh">${esc(g)}</div>` + ns.map(item).join('');
+    if (ns.length) html += `<optgroup label="${esc(g)}">` + ns.map(item).join('') + '</optgroup>';
   });
-  if (raw && !knownName(raw)) html += `<button type="button" class="opt" role="option" data-add="1" data-v="${esc(raw)}">＋「${esc(raw)}」を新しく足す</button>`;
-  ddOpen('pNameList', html);
+  sel.innerHTML = html; sel.value = v;
 }
 function syncGrp() { const n = $('#pName').value.trim(); $('#pGrpRow').classList.toggle('hidden', !n || knownName(n)); }
-$('#pDev').addEventListener('focus', () => { $('#pNameList').classList.add('hidden'); drawDevList(); });
-$('#pDev').addEventListener('input', () => { bmsg('', ''); drawDevList(); });
-$('#pName').addEventListener('focus', () => { $('#pDevList').classList.add('hidden'); drawNameList(); });
-$('#pName').addEventListener('input', () => { bmsg('', ''); drawNameList(); syncGrp(); });
-// 候補を押したとき（入力欄からフォーカスが外れる前に拾う）
-['pDevList', 'pNameList'].forEach(id => $('#' + id).addEventListener('pointerdown', e => e.preventDefault()));
-$('#pDevList').addEventListener('click', e => {
-  const b = e.target.closest('.opt'); if (!b) return;
-  if (b.getAttribute('aria-disabled') === 'true') { const d = gDevs().find(d => d.no === b.dataset.v); bmsg(`${b.dataset.v} は使えない端末です（${(d && d.ngWhy) || '備考を見てください'}）`, 'bad'); return; }
-  $('#pDev').value = b.dataset.v; ddClose(); bmsg('', ''); $('#pName').focus();
-});
-$('#pNameList').addEventListener('click', e => {
-  const b = e.target.closest('.opt'); if (!b) return;
-  $('#pName').value = b.dataset.v; ddClose(); syncGrp(); ADD_OK = b.dataset.add ? b.dataset.v : '';
-  if (b.dataset.add) $('#pGrp').focus(); else $('#pGo').focus();
-});
-$('#pDev').addEventListener('keydown', e => {
-  if (e.key !== 'Enter') return; e.preventDefault();
-  const r = resolveDev($('#pDev').value);
-  if (r.d && !r.d.ng) { $('#pDev').value = r.d.no; ddClose(); bmsg('', ''); $('#pName').focus(); }
-  else bmsg(r.d ? `${r.d.no} は使えない端末です（${r.d.ngWhy || '備考を見てください'}）` : r.err, 'bad');
-});
-$('#pName').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); ddClose(); pickGo(); } });
-document.addEventListener('pointerdown', e => { if (!e.target.closest('#pick')) ddClose(); });
-$('#pick').addEventListener('keydown', e => { if (e.key === 'Escape') ddClose(); });
-document.addEventListener('focusin', e => { if (!e.target.closest('#pick')) ddClose(); });
+// 12/17 横森さん「入力はやめたい。あくまでプルダウンだけ」
+$('#pDev').addEventListener('change', () => { bmsg('', ''); const d = gDevs().find(d => d.no === $('#pDev').value); if (d && d.ng) { bmsg(`${d.no} は使えない端末です（${d.ngWhy || '備考を見てください'}）`, 'bad'); $('#pDev').value = ''; } });
+$('#pName').addEventListener('change', () => bmsg('', ''));
 $('#pGo').addEventListener('click', () => { ddClose(); pickGo(); });
 
 let LAST_ADD = '';   // 確定した直後の端末（一覧で目立たせる）
@@ -640,7 +614,8 @@ async function pickGo() {
   const onDev = keys.filter(k => gNoOf(k, h[k]) === dev);
   if (onDev.some(k => h[k].name === name)) { bmsg(`もう登録されています（${dev}・${name}さん）`, ''); clearPick(); return; }
   if (r.d.ng) { bmsg(`${dev} は使えない端末です（${r.d.ngWhy || '備考を見てください'}）。別の端末を選んでください`, 'bad'); $('#pDev').focus(); return; }
-  if (!knownName(name) && ADD_OK !== name) {
+  if (!knownName(name)) { bmsg('使う人は一覧から選んでください', 'bad'); return; }
+  if (false) {
     const like = NAMES.concat(shiftNames()).filter((n, i, a) => a.indexOf(n) === i && (qNorm(n).includes(qNorm(name)) || qNorm(name).includes(qNorm(n))));
     if (like.length) { bmsg(`「${name}」は一覧にありません。候補（${like.slice(0, 3).join('・')}）から選ぶか、新しい人なら「＋新しく足す」を押してください`, 'bad'); $('#pName').focus(); return; }
     if (!confirm(`「${name}」さんは一覧にない名前です。所属「${$('#pGrp').value || 'その他'}」で新しく足しますか？`)) { bmsg('足すのをやめました。名前を選び直してください', ''); $('#pName').focus(); return; }
@@ -665,7 +640,7 @@ async function pickGo() {
   clearPick();
   await sendAll(list, msg);
 }
-function clearPick() { ADD_OK = ''; $('#pDev').value = ''; $('#pName').value = ''; $('#pGrpRow').classList.add('hidden'); ddClose(); $('#pDev').focus(); ddClose(); }
+function clearPick() { ADD_OK = ''; $('#pDev').value = ''; $('#pName').value = ''; $('#pGrpRow').classList.add('hidden'); ddClose(); }
 
 // 今日の割り当て：使いはじめの時刻の順（確定したものが下に足されていく）
 function drawBulk() {
@@ -683,8 +658,7 @@ function drawBulk() {
       `<tr class="arow${r.no === LAST_ADD ? ' just' : ''}" data-k="${esc(r.k)}"><td class="n"><b>${esc(r.no)}</b></td><td class="nm">${esc(r.name)}${pend.has(r.k) ? ' <span class="tag">送信待ち</span>' : ''}</td>` +
       `<td class="n">${esc(hm(r.since))}</td><td style="text-align:right"><button type="button" class="ungo" style="min-height:40px;padding:0 10px">外す</button></td></tr>`).join('') + '</tbody></table>';
   // 開いているプルダウンの「いま：」を新しくする
-  if (!$('#pDevList').classList.contains('hidden')) drawDevList();
-  if (!$('#pNameList').classList.contains('hidden')) drawNameList();
+  drawDevList(); drawNameList();
 }
 $('#bulkList').addEventListener('click', async e => {
   const b = e.target.closest('button.ungo'); if (!b) return;
