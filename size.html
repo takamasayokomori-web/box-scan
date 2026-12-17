@@ -159,7 +159,7 @@ const say = (t, c) => { const e = $('#status'); e.textContent = t; e.className =
 window.addEventListener('error', e => say('エラー：' + (e.message || e), 'bad'));
 window.addEventListener('unhandledrejection', e => say('エラー：' + ((e.reason && (e.reason.message || e.reason.name)) || e.reason), 'bad'));
 
-// 合言葉（鍵）はハコログPO と同じもの。#k= 付きのリンクで1回開けば端末に残る
+// 合言葉（鍵）はHaco-Logi PO と同じもの。#k= 付きのリンクで1回開けば端末に残る
 // 12/16 アプリによっては「ブラウザで開く」で # 以降が落ちるので ?k= でも受ける
 { const qk = new URLSearchParams(location.search).get('k');
   if (location.hash.startsWith('#k=')) { localStorage.setItem('box-key', decodeURIComponent(location.hash.slice(3))); history.replaceState(null, '', location.pathname); }

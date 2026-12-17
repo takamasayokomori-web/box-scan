@@ -118,7 +118,7 @@ h2 { font-size: 17px; margin: 0 0 10px; }
   <div id="app"><div class="empty">読み込み中…</div></div>
 </div>
 <script>
-// 鍵はハコログと同じ（#k=… 付きのリンクを1回開けば端末に入る。# 以降はサーバーに送られない）
+// 鍵はHaco-Logiと同じ（#k=… 付きのリンクを1回開けば端末に入る。# 以降はサーバーに送られない）
 if (location.hash.startsWith('#k=')) {
   localStorage.setItem('box-key', decodeURIComponent(location.hash.slice(3)));
   history.replaceState(null, '', location.pathname + location.search);
