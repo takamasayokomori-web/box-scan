@@ -129,10 +129,18 @@ h2 { font-size: 17px; margin: 0 0 10px; }
 </div>
 <script>
 // 鍵はHaco-Logiと同じ（#k=… 付きのリンクを1回開けば端末に入る。# 以降はサーバーに送られない）
-if (location.hash.startsWith('#k=')) {
-  localStorage.setItem('box-key', decodeURIComponent(location.hash.slice(3)));
-  history.replaceState(null, '', location.pathname + location.search);
-}
+// 12/17 Fire TV（Silk）で #k= が残らないことがあったので ?k= でも受ける。端末に保存できないときは URL の値をそのまま使う
+let MEMKEY = '';
+function getKey() { try { return localStorage.getItem('box-key') || MEMKEY; } catch (e) { return MEMKEY; } }
+(() => {
+  const qs = new URLSearchParams(location.search);
+  const k = location.hash.startsWith('#k=') ? decodeURIComponent(location.hash.slice(3)) : (qs.get('k') || '');
+  if (!k) return;
+  MEMKEY = k;
+  let saved = false;
+  try { localStorage.setItem('box-key', k); saved = localStorage.getItem('box-key') === k; } catch (e) {}
+  if (saved) { qs.delete('k'); const q = qs.toString().replace(/=(&|$)/g, '$1'); history.replaceState(null, '', location.pathname + (q ? '?' + q : '')); }
+})();
 const $ = id => document.getElementById(id);
 const TV = new URLSearchParams(location.search).has('tv');
 if (TV) document.querySelector('.viz-root').classList.add('tv');
@@ -149,7 +157,7 @@ const SEND_URL = 'https://script.google.com/macros/s/AKfycbwCR6Y3rWF5pzhwpN8HlKL
 let RK = null;
 async function rk() {
   if (RK) return RK;
-  const k = localStorage.getItem('box-key'); if (!k) return null;
+  const k = getKey(); if (!k) return null;
   const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('haco-logi-read:' + k));
   return RK = [...new Uint8Array(h)].map(b => b.toString(16).padStart(2, '0')).join('');
 }
@@ -186,7 +194,7 @@ async function fromGithub(k) {
 const madeOf = d => (d && d.made) ? String(d.made).replace(' ', 'T') : '';
 let busy = false;
 async function load() {
-  const k = localStorage.getItem('box-key');
+  const k = getKey();
   if (!k) { $('app').innerHTML = '<div class="empty">合言葉のリンク（#k=…）を1回開いてください（Haco-Logi と同じリンクで大丈夫です）</div>'; return; }
   if (busy) return; busy = true;
   try {
