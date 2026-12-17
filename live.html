@@ -40,6 +40,14 @@ header { display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; margi
 h1 { font-size: 26px; margin: 0; }
 .sub { color: var(--text-secondary); font-size: 15px; }
 .stale { color: var(--bad); font-weight: 700; }
+/* 最終更新（12/17：受け口から20秒ごとに読む。3分以内＝普通・3〜10分＝黄・10分超＝赤） */
+.fresh { font-size: 22px; font-weight: 700; padding: 4px 12px; border-radius: 10px; font-variant-numeric: tabular-nums; }
+.fresh.warn { background: var(--warn-bg); color: var(--warn); }
+.fresh.bad { background: var(--bad-bg); color: var(--bad); }
+.notes { width: 100%; font-size: 14px; color: var(--text-secondary); display: flex; gap: 6px 16px; flex-wrap: wrap; }
+.notes:empty { display: none; }
+.notes .batch { color: var(--warn); font-weight: 700; }
+.notes .src { color: var(--warn); }
 .clock { font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .tools { margin-left: auto; display: flex; gap: 8px; }
 button { font: inherit; font-size: 14px; border: 1px solid var(--line); background: var(--surface-1); color: var(--text-primary);
@@ -90,6 +98,7 @@ h2 { font-size: 17px; margin: 0 0 10px; }
 .tv.viz-root { height: 100vh; min-height: 0; overflow: hidden; display: flex; flex-direction: column; padding: 1.6vh 1.6vw; }
 .tv header { margin-bottom: 1.2vh; flex: 0 0 auto; }
 .tv h1 { font-size: 4.4vh; } .tv .sub { font-size: 2.6vh; } .tv .clock { font-size: 4.4vh; }
+.tv .fresh { font-size: 3.6vh; padding: .3vh 1vw; } .tv .notes { font-size: 2.2vh; }
 .tv #app { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 1.4vh; }
 .tv .tiles { gap: 1vw; flex: 0 0 auto; }
 .tv .tile { padding: 1.2vh 1vw; }
@@ -112,8 +121,9 @@ h2 { font-size: 17px; margin: 0 0 10px; }
   <header>
     <h1 id="title">今日の出荷</h1>
     <span class="clock" id="clock"></span>
-    <span class="sub" id="made"></span>
+    <span class="fresh" id="made"></span>
     <div class="tools"><button id="theme" type="button">表示の明暗</button><button id="tbl" type="button">表で見る</button></div>
+    <div class="notes" id="notes"></div>
   </header>
   <div id="app"><div class="empty">読み込み中…</div></div>
 </div>
@@ -132,24 +142,70 @@ $('theme').onclick = () => {
   document.documentElement.dataset.theme = dark ? 'light' : 'dark'; localStorage.setItem('live-theme', dark ? 'light' : 'dark');
 };
 let showTable = false; $('tbl').onclick = () => { showTable = !showTable; render(); };
-let D = null, lastMade = '';
+let D = null, SRC = '', FAIL = '', API_ERR = false;
 
+// 12/17：データは受け口（Apps Script の live_get）から20秒ごとに読む。読めないときだけ GitHub の live.enc（10分ごとの控え）を読む
+const SEND_URL = 'https://script.google.com/macros/s/AKfycbwCR6Y3rWF5pzhwpN8HlKLkKyR5QpxT4s4vXaHBv3qtbxSgwu-xFGTn8arPLuav_1nH/exec';
+let RK = null;
+async function rk() {
+  if (RK) return RK;
+  const k = localStorage.getItem('box-key'); if (!k) return null;
+  const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('haco-logi-read:' + k));
+  return RK = [...new Uint8Array(h)].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+// 返事が来ないまま止まらないよう、15秒で打ち切る（中身を読み終わるまで数える。見出しだけ届いて中身が来ないときも止まらない）
+async function fetchJson(url, opt, ms) {
+  const ac = new AbortController(), t = setTimeout(() => ac.abort(), ms || 15000);
+  try {
+    const r = await fetch(url, Object.assign({}, opt, {signal: ac.signal})); if (!r.ok) throw new Error(r.status);
+    return await r.json();
+  } finally { clearTimeout(t); }
+}
+async function fromApi() {
+  const key = await rk();
+  const j = await fetchJson(SEND_URL, {method: 'POST', body: JSON.stringify({action: 'live_get', rk: key})});
+  if (!j.ok) throw new Error(j.error || '受け口がエラーを返しました');
+  if (!j.data || !j.data.made) throw new Error('受け口にまだデータがありません');
+  return j.data;
+}
+// 落ちたとき用：GitHub の live.enc を復号して読む（今までの読み方）。同じファイル（salt・iv が同じ）なら復号し直さない
+let GH = null;
+async function fromGithub(k) {
+  const e = await fetchJson('live.enc?t=' + Date.now(), {cache: 'no-store'});
+  const id = e.salt + e.iv;
+  if (GH && GH.id === id) return GH.data;
+  const b = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(k), 'PBKDF2', false, ['deriveKey']);
+  const key = await crypto.subtle.deriveKey({name: 'PBKDF2', salt: b(e.salt), iterations: e.iter, hash: 'SHA-256'},
+                                            base, {name: 'AES-GCM', length: 256}, false, ['decrypt']);
+  const pt = await crypto.subtle.decrypt({name: 'AES-GCM', iv: b(e.iv)}, key, b(e.ct));
+  const d = JSON.parse(new TextDecoder().decode(pt));
+  GH = {id, data: d};
+  return d;
+}
+const madeOf = d => (d && d.made) ? String(d.made).replace(' ', 'T') : '';
+let busy = false;
 async function load() {
   const k = localStorage.getItem('box-key');
   if (!k) { $('app').innerHTML = '<div class="empty">合言葉のリンク（#k=…）を1回開いてください（Haco-Logi と同じリンクで大丈夫です）</div>'; return; }
+  if (busy) return; busy = true;
   try {
-    const r = await fetch('live.enc?t=' + Date.now(), {cache: 'no-store'}); if (!r.ok) throw new Error(r.status);
-    const e = await r.json();
-    if (e.made === lastMade && D) { render(); return; }
-    const b = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
-    const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(k), 'PBKDF2', false, ['deriveKey']);
-    const key = await crypto.subtle.deriveKey({name: 'PBKDF2', salt: b(e.salt), iterations: e.iter, hash: 'SHA-256'},
-                                              base, {name: 'AES-GCM', length: 256}, false, ['decrypt']);
-    const pt = await crypto.subtle.decrypt({name: 'AES-GCM', iv: b(e.iv)}, key, b(e.ct));
-    D = JSON.parse(new TextDecoder().decode(pt)); lastMade = e.made; render();
-  } catch (err) {
-    if (!D) $('app').innerHTML = '<div class="empty">データを開けませんでした（合言葉のリンクを開き直してください）</div>';
-  }
+    let a = null, g = null, aErr = false;
+    try { a = await fromApi(); } catch (e1) { aErr = true; }
+    // 受け口が読めない・受け口のデータが5分より古い（PC から受け口へ出せていない）ときは GitHub の控えも見て、新しいほうを出す
+    const aAge = a ? (new Date() - new Date(madeOf(a))) / 60000 : Infinity;
+    if (!a || !(aAge <= 5)) { try { g = await fromGithub(k); } catch (e2) {} }
+    let d = a, src = 'api';
+    if (g && (!a || madeOf(g) > madeOf(a))) { d = g; src = 'github'; }
+    if (d) {
+      // 受け口どうしなら古くても受け入れる（PC の時計を直したときなどに止まらないように）。
+      // 受け口と GitHub の控えが入れ替わるときは、前に出していたものより古ければ使わない（made で比べる）
+      if (!D || (src === 'api' && SRC === 'api') || madeOf(d) >= madeOf(D)) { D = d; SRC = src; }
+      FAIL = ''; API_ERR = aErr;
+    } else FAIL = '受け口・GitHub のどちらからも読めませんでした';
+    if (D) render();
+    else $('app').innerHTML = '<div class="empty">データを開けませんでした（合言葉のリンクを開き直してください）</div>';
+  } finally { busy = false; }
 }
 
 const toMin = s => { const [h, m] = s.split(':').map(Number); return h * 60 + m; };
@@ -167,9 +223,7 @@ function render() {
   const c = D.counts, now = new Date(), nowM = now.getHours() * 60 + now.getMinutes();
   const dd = new Date(D.date + 'T00:00:00');
   $('title').textContent = `今日の出荷　${dd.getMonth() + 1}/${dd.getDate()}（${W[dd.getDay()]}）`;
-  const made = new Date(D.made), age = Math.round((now - made) / 60000);
-  $('made').innerHTML = `更新 ${hhmm(made.getHours() * 60 + made.getMinutes())}（${age}分前）` +
-    (age > 25 ? '　<span class="stale">データが古くなっています</span>' : '');
+  freshness(now);
   // 12/16 横森さん：ピッキング済み＝梱包済み（ハンディで引いたらそのまま箱に入れる）。締めは最終集荷の 18:00
   const done = c.picked, doneName = 'ピッキング・梱包';
   const rest = Math.max(c.target - done, 0);
@@ -219,6 +273,31 @@ function render() {
   }
 }
 let TVH = 200;
+const pd = s => s ? new Date(String(s).replace(' ', 'T')) : null;
+const ago = d => Math.max(0, Math.floor((new Date() - d) / 60000));
+// 最終更新の表示と、便の処理中・取れていないソースのお知らせ
+function freshness(now) {
+  const made = pd(D.made), age = ago(made), el = $('made');
+  el.className = 'fresh' + (age > 10 ? ' bad' : age > 3 ? ' warn' : '');
+  el.textContent = `最終更新 ${age}分前（${hhmm(made.getHours() * 60 + made.getMinutes())}）` + (age > 10 ? '　止まっています' : '');
+  const notes = [];
+  const al = pd(D.airlogi_at);
+  if (D.batch_running && al && made - al >= 60000)
+    notes.push(`<span class="batch">便の処理中のため、ピッキングの数字は ${hhmm(al.getHours() * 60 + al.getMinutes())} 時点</span>`);
+  const NAME = {airlogi_hikiate: 'エアロジの引当履歴', oplog: 'ピッキングの記録（WMS操作ログ）', synkq: 'Synkq の未出荷'};
+  const ages = D.ages || {}, old = [];
+  for (const k of Object.keys(NAME)) {
+    if (!(k in ages)) continue;
+    const t = pd(ages[k]);
+    if (!t) old.push(`${NAME[k]} 取れていません`);
+    else if (ago(t) >= 10) old.push(`${NAME[k]} ${hhmm(t.getHours() * 60 + t.getMinutes())}（${ago(t)}分前）のまま`);
+  }
+  if (old.length) notes.push(`<span>古いデータ：${old.join('・')}</span>`);
+  if (FAIL) notes.push(`<span class="stale">${FAIL}。前に読めたデータを出しています</span>`);
+  else if (SRC === 'github') notes.push(`<span class="src">${API_ERR ? '受け口が読めません' : '受け口のデータが古いままです'}（GitHub の控え・10分ごとで補っています）</span>`);
+  else if (API_ERR) notes.push('<span class="src">受け口が読めません（前に読めたデータを出しています）</span>');
+  $('notes').innerHTML = notes.join('');
+}
 window.addEventListener('resize', () => render());
 
 function handyTable() {
@@ -300,7 +379,7 @@ function histTable() {
   const rows = (D.hist || []).map(x => `<tr><td>${x[0]}</td><td class="n">${x[1]}</td><td class="n">${x[2]}</td><td class="n">${x[3]}</td><td class="n">${x[4] ?? '—'}</td></tr>`).join('');
   return `<table><thead><tr><th>時刻</th><th>今日出す</th><th>送り状</th><th>ピッキング済</th><th>梱包済</th></tr></thead><tbody>${rows || '<tr><td colspan="5">まだ記録がありません</td></tr>'}</tbody></table>`;
 }
-load(); setInterval(load, 60000);          // データは1分ごとに見に行く（中身は10分ごとに作り直される）
+load(); setInterval(load, 20000);          // データは20秒ごとに見に行く（受け口の中身は1〜2分ごとに作り直される）
 setInterval(render, 30000);
 setInterval(() => { const c = $('clock'); if (c) { const d = new Date(); c.textContent = hhmm(d.getHours() * 60 + d.getMinutes()); } }, 5000);                // 残り時間・見込みは30秒ごとに計算し直す
 </script>
