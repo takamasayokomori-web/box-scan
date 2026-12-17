@@ -123,6 +123,18 @@ td .memo{display:block;font-size:12px;color:var(--mut);white-space:normal}
 
   <!-- ===== みんなの状況（リーダー用） ===== -->
   <section id="paneAll" class="hidden">
+    <!-- 12/17 横森さん「バイトレの管理者に朝やらせる」：1台の端末から全部のハンディの担当をまとめて登録する -->
+    <div class="box" id="bulkBox">
+      <h2 style="font-size:18px">朝の割り当て（まとめて登録）</h2>
+      <p class="note" style="margin:4px 0 8px">ハンディごとに使う人を選んで「まとめて登録」を押してください。「（空き）」にすると、その人の分は終わりにします。途中で持ち替えたときも、ここで直せます。</p>
+      <div id="bulkList"></div>
+      <div class="row" style="margin-top:8px">
+        <input id="bulkAddIn" class="inp" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="ハンディを足す（例：936）">
+        <button type="button" class="sec" id="bulkAddGo" style="flex:0 0 auto;min-height:52px">追加</button>
+      </div>
+      <button type="button" class="pri big" id="bulkGo" style="margin-top:12px">まとめて登録</button>
+      <p id="bulkMsg" role="status"></p>
+    </div>
     <div class="box">
       <div class="row">
         <div><h2 style="font-size:18px">いまの持ち主</h2><div class="note" id="allTime"></div></div>
@@ -249,7 +261,7 @@ async function loadNames() {
   try {
     const j = await api({ action: 'hl_names' });
     STAFF = j.staff || (j.names || []).map(n => ({name: n, group: 'その他'}));
-    NAMES = STAFF.map(x => x.name); LS.set('hl-staff-cache', STAFF); fillNames();
+    NAMES = STAFF.map(x => x.name); LS.set('hl-staff-cache', STAFF); fillNames(); drawBulk();
   }
   catch (e) { if (e.nokey) return; if (e.server) say(e.message, 'bad'); }
 }
@@ -398,7 +410,7 @@ async function loadAll() {
     if (QUEUE.length) await flush();
     const j = await api({ action: 'handy_now', date: today() });
     LAST_ALL = j; HOLD = j.holders || {}; LS.set('hl-holders', HOLD);
-    drawAll(); render();
+    drawAll(); drawBulk(); render();
   } catch (e) {
     $('#allTime').textContent = e.nokey ? '合言葉のリンク（#k=…）を1回開いてください' : '読み込めませんでした（' + (e.message || e) + '）。少しして「更新」を押してください';
   }
@@ -425,6 +437,85 @@ function drawAll() {
     `<td>${x.kind === '開始' ? '<span class="tag ok">使いはじめ</span>' : '<span class="tag free">使いおわり</span>'}${x.memo ? '<span class="memo">' + esc(x.memo) + '</span>' : ''}</td></tr>`).join('') + '</tbody></table>';
 }
 $('#allReload').addEventListener('click', loadAll);
+
+// ---- 朝の割り当て（まとめて登録） ----
+// 静岡で動いているハンディ（12/17 のエアロジ操作ログから）。足した番号は端末に残す
+const BASE_HANDIES = ['k-handy02', 'k-handy03', 'k-handy05', 'k-handy06', 'k-handy07', 'k-handy930', 'k-handy932', 'k-handy933', 'k-handy934', 'k-handy935'];
+let HLIST = LS.get('hl-handy-list', BASE_HANDIES);
+let BULK_DIRTY = false;   // 選びかけの間は 60秒ごとの読み直しで消さない
+const bmsg = (t, c) => { const e = $('#bulkMsg'); e.textContent = t || ''; e.className = c || ''; };
+const hnum = k => { const m = String(k).match(/(\d+)$/); return m ? +m[1] : 1e9; };
+function bulkOptions(v) {
+  const list = STAFF.slice(); if (v && !list.some(x => x.name === v)) list.push({name: v, group: 'その他'});
+  const order = ['バイトレ', '電池屋'], groups = [];
+  list.forEach(x => { if (!groups.includes(x.group)) groups.push(x.group); });
+  groups.sort((a, b) => (order.indexOf(a) < 0 ? 9 : order.indexOf(a)) - (order.indexOf(b) < 0 ? 9 : order.indexOf(b)));
+  return '<option value="">（空き）</option>' +
+    groups.map(g => `<optgroup label="${esc(g)}">` + list.filter(x => x.group === g).map(x => `<option${x.name === v ? ' selected' : ''}>${esc(x.name)}</option>`).join('') + '</optgroup>').join('') +
+    '<option value="__add">＋ 一覧にない人</option>';
+}
+function drawBulk(force) {
+  if (BULK_DIRTY && !force) return;
+  const h = holders(), keys = new Set(HLIST);
+  Object.keys(h).forEach(k => keys.add(k));
+  ((LAST_ALL && LAST_ALL.today) || []).forEach(x => x.handy && keys.add(x.handy));
+  const ks = [...keys].sort((a, b) => hnum(a) - hnum(b) || (a < b ? -1 : 1));
+  $('#bulkList').innerHTML = '<table><thead><tr><th>ハンディ</th><th>使う人</th></tr></thead><tbody>' + ks.map(k =>
+    `<tr><td class="n" style="vertical-align:middle"><b>${esc(showHandy(k))}</b></td><td><select class="inp bsel" data-h="${esc(k)}">${bulkOptions(h[k] ? h[k].name : '')}</select></td></tr>`).join('') + '</tbody></table>';
+}
+$('#bulkList').addEventListener('change', async e => {
+  const sel = e.target.closest('select.bsel'); if (!sel) return;
+  BULK_DIRTY = true;
+  if (sel.value !== '__add') return;
+  const n = (prompt('名前を入れてください（一覧にない人）') || '').replace(/[\r\n\t]/g, ' ').trim().slice(0, 20);
+  if (!n) { sel.value = ''; return; }
+  if (!NAMES.includes(n)) {
+    const g = /^(電池屋|でんちや)$/.test((prompt('所属を入れてください（バイトレ／電池屋／その他）', 'バイトレ') || '').trim()) ? '電池屋' : 'バイトレ';
+    STAFF.push({name: n, group: g}); NAMES.push(n); LS.set('hl-staff-cache', STAFF);
+    qAdd({ action: 'hl_name_add', rid: newRid(), name: n, group: g });
+  }
+  // 選びかけの他の行を保ったまま、名前の一覧だけ足す
+  document.querySelectorAll('select.bsel').forEach(s => { const v = s === sel ? n : s.value; s.innerHTML = bulkOptions(v === '__add' ? '' : v); });
+  flush();
+});
+function bulkAdd() {
+  const k = normHandy($('#bulkAddIn').value);
+  if (!k) { bmsg('番号が読めませんでした。数字だけ（例：936）で入れてください', 'bad'); return; }
+  if (!HLIST.includes(k)) { HLIST.push(k); LS.set('hl-handy-list', HLIST); }
+  $('#bulkAddIn').value = ''; bmsg('', '');
+  const keep = {}; document.querySelectorAll('select.bsel').forEach(s => keep[s.dataset.h] = s.value);
+  drawBulk(true);
+  document.querySelectorAll('select.bsel').forEach(s => { if (keep[s.dataset.h] != null) s.innerHTML = bulkOptions(keep[s.dataset.h]); });
+}
+$('#bulkAddGo').addEventListener('click', bulkAdd);
+$('#bulkAddIn').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); bulkAdd(); } });
+$('#bulkGo').addEventListener('click', async () => {
+  const h = holders(), want = {};
+  document.querySelectorAll('select.bsel').forEach(s => { want[s.dataset.h] = s.value === '__add' ? '' : s.value; });
+  // 同じ人を2台に選んでいないか
+  const seen = {};
+  for (const k in want) { const n = want[k]; if (!n) continue; if (seen[n]) { bmsg(`${n}さんが ${showHandy(seen[n])} と ${showHandy(k)} の2台に選ばれています。1台にしてください`, 'bad'); return; } seen[n] = k; }
+  const ends = [], starts = [];
+  for (const k in want) {
+    const cur = h[k] ? h[k].name : '', n = want[k];
+    if (n === cur) continue;
+    if (!n && cur) ends.push({ action: 'handy_end', handy: k, name: cur });
+    else if (n) starts.push({ action: 'handy_start', handy: k, name: n });
+  }
+  if (!ends.length && !starts.length) { bmsg('変わったところはありません', ''); return; }
+  // 空きにする分を1秒先に入れる（同じ時刻だと順番が前後するため）
+  const tEnd = jst(new Date(Date.now() - 1000)), tStart = jst();
+  ends.forEach(x => qAdd(Object.assign(x, { rid: newRid(), at: tEnd })));
+  starts.forEach(x => qAdd(Object.assign(x, { rid: newRid(), at: tStart })));
+  $('#bulkGo').disabled = true; bmsg('送信しています…', '');
+  const r = await flush();
+  $('#bulkGo').disabled = false;
+  const left = QUEUE.length;
+  const sum = `使いはじめ ${starts.length} 台・空きにした ${ends.length} 台`;
+  if (!left) { bmsg(`登録しました（${sum}・${hm(tStart)}）`, 'good'); BULK_DIRTY = false; loadAll(); }
+  else bmsg(`${sum}。電波が悪いので ${left} 件は端末に残しています（あとで自動で送ります）` + (r.err && r.err.message ? `：${r.err.message}` : ''), 'bad');
+  render();
+});
 
 // ---- タブ ----
 let TAB = new URLSearchParams(location.search).has('leader') ? 'all' : 'me';
