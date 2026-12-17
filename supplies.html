@@ -85,6 +85,15 @@ table.loss td.r,table.loss th.r{text-align:right}
 .lv-band{position:absolute;left:4%;right:4%;top:32.5%;height:35%;border:2px solid rgba(255,255,255,.85);border-radius:12px;box-shadow:0 0 0 9999px rgba(0,0,0,.35)}
 .lv-line{position:absolute;left:6%;right:6%;top:50%;height:3px;background:#e3120b;box-shadow:0 0 8px #e3120b}
 .lv-wrap.hit .lv-band{border-color:#5fc98d;box-shadow:0 0 0 9999px rgba(29,122,70,.35)}
+.tag.ord{background:var(--pan);color:#7a5c00;border:1px solid var(--accb)}
+.obtn{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.obtn button{flex:1 0 auto}
+.oform{margin-top:8px;background:var(--pan);border:1px solid var(--accb);border-radius:8px;padding:8px}
+.oform .row{align-items:flex-end}
+.oform input{min-height:52px;border:1px solid #888c8c;border-radius:8px;padding:0 10px;font-size:18px;width:100%;background:#fff}
+details.done summary{cursor:pointer;font-weight:600;min-height:40px;display:flex;align-items:center}
+li.pendo{opacity:.75}
+#ordBody .it .nm .facts b{display:inline;font-size:13px}
 .lv-msg{padding:14px;padding-bottom:max(14px,env(safe-area-inset-bottom));font-weight:600;font-size:16px;min-height:3.2em}
 </style>
 </head>
@@ -105,6 +114,7 @@ table.loss td.r,table.loss th.r{text-align:right}
 
   <nav class="tabs" role="tablist" id="tabs">
     <button type="button" data-t="stock" aria-selected="true">在庫</button>
+    <button type="button" data-t="order">発注</button>
     <button type="button" data-t="in">入荷</button>
     <button type="button" data-t="count">棚卸（数える）</button>
     <button type="button" data-t="use">使った・なくした</button>
@@ -119,7 +129,38 @@ table.loss td.r,table.loss th.r{text-align:right}
       <h2>在庫と発注の目安</h2>
       <ul class="list" id="stockList"></ul>
       <p class="note" style="margin:10px 0 0">使った数は毎朝、ヤマトが測ったサイズ（60・80…・コンパクト・ネコポス）の件数から自動で入ります（同じサイズに資材が2つ以上あれば「資材の登録」の割合で配ります）。ここで入れるのは入荷・棚卸・ロス・ほかの用途だけです。棚卸はその日の集荷（18時）が終わってから数えてください。</p>
-      <p class="note" style="margin:4px 0 0">発注点＝1日あたり×（リードタイム＋安全在庫の日数）。1日あたりは最近14日の 使用＋ロス＋ほかの用途 を、使用の記録がある日の数で割っています。</p>
+      <p class="note" style="margin:4px 0 0">発注点＝1日あたり×（リードタイム＋安全在庫の日数）。1日あたりは最近14日の 使用＋ロス＋ほかの用途 を、使用の記録がある日の数で割っています。今の数＋発注中（まだ届いていない発注）が発注点を下回ると「発注」になります。</p>
+    </div>
+  </section>
+
+  <!-- 発注 -->
+  <section data-p="order" hidden>
+    <div id="ordOld"></div>
+    <div id="ordBody">
+      <div class="box">
+        <h2>発注を待っている（依頼中）</h2>
+        <p class="note" style="margin:0">在庫が減ると毎朝システムが依頼を作ります。仕入先に発注したら「発注した」を押してください。</p>
+        <ul class="list" id="oReq"></ul>
+      </div>
+      <div class="box">
+        <h2>届くのを待っている（発注済）</h2>
+        <p class="note" style="margin:0">届いたら「届いた」を押してください。入荷の記録が自動で入り、在庫が増えます（「入荷」タブで入れ直さないでください）。</p>
+        <ul class="list" id="oOrd"></ul>
+      </div>
+      <div class="box">
+        <details class="done" id="oDoneBox"><summary>入荷済・取消（最近）</summary><ul class="list" id="oDone"></ul></details>
+      </div>
+      <div class="box">
+        <h2>発注依頼を手で作る</h2>
+        <p class="note" style="margin:0">ふだんは毎朝の自動の依頼で足ります。急ぎ・特別な分だけここで作ってください。</p>
+        <label class="f"><span>資材</span><select id="oCode" class="sel"></select></label>
+        <div class="note" id="oInfo"></div>
+        <div class="lots" id="oLots"></div>
+        <label class="f"><span>数（枚・個）</span><input id="oQty" class="n" inputmode="numeric" autocomplete="off"></label>
+        <label class="f"><span>必要日（任意）</span><input id="oNeed" type="date"></label>
+        <label class="f"><span>メモ（任意）</span><input id="oMemo" autocomplete="off"></label>
+        <button type="button" class="pri big" id="oSave" style="margin-top:12px">発注依頼を作る</button>
+      </div>
     </div>
   </section>
 
@@ -283,14 +324,60 @@ async function api(body) {
   return j;
 }
 
+async function apiRaw(body) {
+  const key = await rk(); if (!key) throw new Error(NOKEY);
+  const r = await fetch(SEND_URL, {method: 'POST', body: JSON.stringify(Object.assign({}, body, {rk: key}))});
+  const j = await r.json();
+  if (!j.ok && j.error === 'forbidden') throw new Error('合言葉が違います。合言葉のリンク（#k=…）を開き直してください');
+  return j;
+}
+
 // ---- データ（端末に控えを残す。電波がなくても見られる） ----
 let DATA = LS.get('mat-cache', {master: [], stock: {}, events: [], now: ''});
-let QUEUE = LS.get('mat-queue', []);   // {t:'ev', item} / {t:'master', item}
+let QUEUE = LS.get('mat-queue', []);   // {t:'ev', item} / {t:'master', item} / {t:'ord', at, item:{action:'mat_order_create'|'mat_order_update', …}}
+// 受け口が発注を知っているか（mat_read に orders があれば新しい受け口）
+let ORD_OK = Array.isArray(DATA.orders);
+const OPEN = {'依頼中': 1, '発注済': 1};
 const saveQ = () => { LS.set('mat-queue', QUEUE); showQ(); };
 const num = v => (v === '' || v == null || isNaN(Number(v))) ? null : Number(v);
 const active = () => DATA.master.filter(m => m.active !== 'いいえ');
 const mOf = code => DATA.master.find(m => m.code === code);
-const pendEv = () => QUEUE.filter(q => q.t === 'ev').map(q => q.item);
+const pendEv = () => QUEUE.filter(q => q.t === 'ev').map(q => q.item).concat(ordersNow().filter(o => o._recv != null).map(o =>
+  ({rid: 'ord-' + o.id, at: o.recvAt, code: o.code, kind: '入荷', qty: o._recv, reason: '発注 ' + o.id, by: o.recvBy || '', memo: ''})));
+const today = () => dayStr();
+const addDays = (d, n) => { const t = new Date(d + 'T12:00:00+09:00'); t.setTime(t.getTime() + n * 864e5); return dayStr(t); };
+// 今の発注＝受け口の発注＋まだ送れていない操作（押した結果をすぐ画面に出す）
+function ordersNow() {
+  const list = (DATA.orders || []).map(o => Object.assign({}, o));
+  QUEUE.filter(q => q.t === 'ord').forEach(q => {
+    const b = q.item;
+    if (b.action === 'mat_order_create') {
+      (b.items || []).forEach(it => {
+        if (list.some(o => o.id === it.id)) return;
+        if (!it.force && list.some(o => o.code === it.code && OPEN[o.state])) return;   // 受け口でも弾かれる
+        const m = mOf(it.code) || {};
+        list.push({id: it.id, created: q.at, code: it.code, name: m.name || it.code, qty: it.qty, lots: it.lots, supplier: m.supplier || '', need: it.need || '', eta: it.eta || '',
+          state: '依頼中', src: it.src, by: '', orderedAt: '', recvQty: null, recvAt: '', memo: it.memo || '', pend: true});
+      });
+      return;
+    }
+    const o = list.find(o => o.id === b.id); if (!o) return;
+    if (b.state === '発注済' && o.state === '依頼中') {
+      const m = mOf(o.code) || {};
+      Object.assign(o, {state: '発注済', by: b.by, orderedAt: q.at, eta: b.eta || addDays(String(q.at).slice(0, 10), num(m.lead) || 0), pend: true});
+    } else if (b.state === '入荷済' && OPEN[o.state]) {
+      const rq = b.qty != null ? Number(b.qty) : Number(o.qty);
+      Object.assign(o, {state: '入荷済', recvQty: rq, recvAt: q.at, recvBy: b.by, _recv: rq, pend: true});
+    } else if (b.state === '取消' && OPEN[o.state]) {
+      Object.assign(o, {state: '取消', memo: [o.memo, b.by ? '取消：' + b.by : '取消'].filter(Boolean).join(' '), pend: true});
+    } else if (!b.state && OPEN[o.state]) {
+      if (b.eta != null) o.eta = b.eta; if (b.memo != null) o.memo = b.memo; o.pend = true;
+    }
+  });
+  return list;
+}
+const openOrders = () => ordersNow().filter(o => OPEN[o.state]);
+function onOrder() { const t = {}; if (!ORD_OK) return t; openOrders().forEach(o => t[o.code] = (t[o.code] || 0) + (Number(o.qty) || 0)); return t; }
 // 今の在庫＝受け口の在庫＋まだ送れていない記録
 function stockNow() {
   const st = {};
@@ -309,7 +396,10 @@ async function load(quiet) {
   try {
     const since = dayStr(new Date(Date.now() - 180 * 864e5));
     const j = await api({action: 'mat_read', since});
-    DATA = {master: j.master || [], stock: j.stock || {}, events: j.events || [], now: j.now || ''};
+    const was = ORD_OK;
+    ORD_OK = Array.isArray(j.orders);
+    if (!was && ORD_OK && QUEUE.some(q => q.t === 'ord')) setTimeout(() => flush(), 0);   // 受け口を公開し直した：待たせていた発注を送る
+    DATA = {master: j.master || [], stock: j.stock || {}, events: j.events || [], orders: ORD_OK ? j.orders : null, now: j.now || ''};
     // まだ送れていない資材の登録は、受け口の値で消さずに上に重ねる（送れたら受け口の値になる）
     QUEUE.filter(q => q.t === 'master').forEach(q => {
       const i = DATA.master.findIndex(m => m.code === q.item.code);
@@ -357,13 +447,15 @@ function needName() { const n = localStorage.getItem('hl-name'); if (!n) { say('
 function showQ() {
   const n = QUEUE.length;
   $('#qbar').hidden = !n;
-  $('#qtext').textContent = `送信待ち ${n} 件（電波が戻ると自動で送ります）`;
+  const held = ORD_OK ? 0 : QUEUE.filter(q => q.t === 'ord').length;
+  $('#qtext').textContent = `送信待ち ${n} 件（電波が戻ると自動で送ります）` + (held ? `。うち発注 ${held} 件は受け口を公開し直すまで送れません` : '');
 }
 let sending = false;
 async function flush(manual) {
   if (sending || !QUEUE.length) { if (manual && !QUEUE.length) say('送信待ちはありません', 'good'); return; }
+  if (!manual && !ORD_OK && QUEUE.every(q => q.t === 'ord')) return;   // 受け口を公開し直すまで送れない。毎分の読み直しはしない
   sending = true;
-  let sent = 0, bad = [], again = false;
+  let sent = 0, bad = [], again = false, ordMsg = [], ordBad = [];
   try {
     // 資材の登録を先に（新しいコードの記録が弾かれないように）
     for (const q of QUEUE.filter(q => q.t === 'master')) {
@@ -379,12 +471,40 @@ async function flush(manual) {
       QUEUE = QUEUE.filter(x => !part.includes(x)); saveQ(); sent += part.length - b.size;
       if (j.stock) DATA.stock = j.stock;
     }
+    // 発注の操作（作る・発注した・届いた・取消）は押した順に1つずつ
+    for (const q of QUEUE.filter(q => q.t === 'ord')) {
+      if (!ORD_OK) break;
+      const j = await apiRaw(q.item);
+      if (!j.ok && /unknown/.test(j.error || '')) { ORD_OK = false; break; }   // 受け口が古い：消さずに残す
+      QUEUE = QUEUE.filter(x => x !== q); saveQ();
+      if (!j.ok) {
+        LS.set('mat-rejected', LS.get('mat-rejected', []).concat([Object.assign({rejectedAt: jst(), error: j.error}, q.item)]).slice(-500));
+        if (j.error === 'bad state') { ordBad.push(q.item); continue; }
+        ordMsg.push((j.error === 'bad state' ? 'この発注はもう状態が変わっていました（ほかの人が先に押したかもしれません）' : j.error === 'no order' ? '発注が見つかりませんでした' : j.error || '送れませんでした') + (q.item.id ? '：' + q.item.id : ''));
+        continue;
+      }
+      sent++;
+      if (q.item.action === 'mat_order_update' && j.order && DATA.orders) {
+        DATA.orders = DATA.orders.filter(o => o.id !== j.order.id).concat([j.order]);
+      } else if (q.item.action === 'mat_order_create' && Array.isArray(j.orders) && DATA.orders) {
+        DATA.orders = DATA.orders.filter(o => !OPEN[o.state] && !j.orders.some(x => x.id === o.id)).concat(j.orders);
+      }
+      if (q.item.action === 'mat_order_create') {
+        if ((j.open || []).length) ordMsg.push('同じ資材の発注がもう開いていたので作りませんでした：' + j.open.map(c => (mOf(c) || {name: c}).name).join('、'));
+        if ((j.bad || []).length) ordMsg.push('発注依頼を作れませんでした（資材が登録されていない・数が正しくない）：' + j.bad.join('、'));
+      }
+      if (j.stock) DATA.stock = j.stock;
+      LS.set('mat-cache', DATA);   // 読み直しが失敗しても、送れた結果を控えに残す
+    }
     // 受け付けられなかった記録も消さずに端末に控えておく（あとで確かめられるように）
     if (bad.length) LS.set('mat-rejected', LS.get('mat-rejected', []).concat(bad.map(e => Object.assign({rejectedAt: jst()}, e))).slice(-500));
     if (bad.length) say(`受け付けられなかった記録が ${bad.length} 件ありました（資材が登録されていないなど）：` + bad.map(e => `${e.code} ${e.kind} ${e.qty}`).join('、'), 'bad');
+    else if (ordMsg.length) say(ordMsg.join('。'), 'bad');
     else if (sent) say(`送りました（${sent} 件）`, 'good');
     await load(true);
-    again = QUEUE.length > 0;   // 送っている間に増えた記録は続けて送る
+    const stale = ordBad.filter(it => !(DATA.orders || []).some(o => o.id === it.id && o.state === it.state));
+    if (stale.length && !bad.length) say(ordMsg.concat(stale.map(it => 'この発注はもう状態が変わっていました（ほかの人が先に押したかもしれません）：' + ((DATA.orders || []).find(o => o.id === it.id) || {name: it.id}).name)).join('。'), 'bad');
+    again = QUEUE.some(q => q.t !== 'ord' || ORD_OK);   // 送っている間に増えた記録は続けて送る（受け口が古いときの発注は待たせる）
   } catch (e) {
     if (manual) say('まだ送れません（' + e.message + '）。端末に残してあります。', 'bad');
   } finally { sending = false; showQ(); if (again) setTimeout(() => flush(), 500); }
@@ -400,7 +520,7 @@ function record(items) {
 
 // ---- 計算 ----
 function calc() {
-  const st = stockNow(), ev = allEvents(), today = dayStr();
+  const st = stockNow(), ev = allEvents(), today = dayStr(), oo = onOrder();
   const from = dayStr(new Date(Date.now() - 13 * 864e5));
   return active().map(m => {
     const s = st[m.code] || {stock: 0, counted: ''};
@@ -409,17 +529,20 @@ function calc() {
     const days = new Set(recent.filter(e => e.kind === '使用').map(e => String(e.at).slice(0, 10))).size;
     const rate = days ? used / days : null;
     const lead = num(m.lead) || 0, safety = num(m.safety) == null ? 3 : num(m.safety);
-    const now = s.stock;
+    const now = s.stock, ord = oo[m.code] || 0, avail = now + ord;   // 使える数＝在庫＋発注中（毎朝の自動の依頼と同じ考え方）
     const left = rate ? now / rate : null;
     const rop = rate ? rate * (lead + safety) : null;
-    const need = rop != null && now <= rop;
+    const need = rop != null && avail < rop;
+    const low = rop != null && now < rop;   // 在庫だけなら切っている（発注中で足りている）
     const lot = num(m.lot), lotPrice = num(m.lotPrice);
-    let lots = null, amount = null;
+    let lots = null, amount = null, qty = null;
+    if (rate) qty = Math.max(0, Math.ceil(rate * (lead + safety + 14) - avail));
     if (rate && lot > 0) {
-      lots = Math.max(0, Math.ceil((rate * (lead + safety + 14) - now) / lot));
+      lots = Math.max(0, Math.ceil((rate * (lead + safety + 14) - avail) / lot));
+      qty = lots * lot;
       if (lotPrice != null) amount = lots * lotPrice;
     }
-    return {m, now, counted: s.counted, rate, left, rop, need, lots, amount, lead, safety, noLead: num(m.lead) == null};
+    return {m, now, ord, avail, counted: s.counted, rate, left, rop, need, low, lots, qty, amount, lead, safety, noLead: num(m.lead) == null};
   }).sort((a, b) => (b.need - a.need) || ((a.left == null ? 1e9 : a.left) - (b.left == null ? 1e9 : b.left)));
 }
 const f1 = v => (Math.round(v * 10) / 10).toLocaleString('ja-JP');
@@ -439,16 +562,22 @@ function renderStock() {
   const rows = calc();
   $('#stockList').innerHTML = rows.length ? rows.map(r => {
     const m = r.m;
-    const tag = r.need ? '<span class="tag red">発注</span>' : r.rate == null ? '<span class="tag gray">使用の記録なし</span>' : '';
-    const order = r.need && r.lots != null ? `<div class="order">おすすめ発注：<b>${r.lots} ロット</b>（${(r.lots * num(m.lot)).toLocaleString('ja-JP')} 枚）${r.amount != null ? '・約 ' + yen(r.amount) : ''}${m.supplier ? '・' + esc(m.supplier) : ''}</div>`
-      : r.need ? '<div class="order">発注が必要です（1ロットの枚数が未登録のため数は出せません）</div>' : '';
+    const tag = r.need ? '<span class="tag red">発注</span>' : r.low && r.ord ? '<span class="tag ord">発注中</span>' : r.rate == null ? '<span class="tag gray">使用の記録なし</span>' : '';
+    const reqBtn = ORD_OK && r.qty > 0 ? ` <button type="button" class="sec" data-req="${esc(m.code)}" data-qty="${r.qty}" style="min-height:40px;margin-top:4px">発注依頼を作る</button>` : '';
+    const order = r.need && r.lots != null ? `<div class="order">おすすめ発注：<b>${r.lots} ロット</b>（${(r.lots * num(m.lot)).toLocaleString('ja-JP')} 枚）${r.amount != null ? '・約 ' + yen(r.amount) : ''}${m.supplier ? '・' + esc(m.supplier) : ''}${reqBtn}</div>`
+      : r.need ? `<div class="order">発注が必要です（1ロットの枚数が未登録のため、数は1日あたりから出しています${r.qty ? '：' + r.qty.toLocaleString('ja-JP') + ' 枚' : ''}）${reqBtn}</div>` : '';
     return `<li class="${r.need ? 'need' : ''}"><div class="it"><div class="nm"><b>${esc(m.name)}</b> ${tag}
       <div class="facts"><span>${esc(m.code)}・${esc(m.type)}</span><span>最後に数えた日 <b>${r.counted ? short(r.counted) : 'まだ'}</b></span>
       <span>1日あたり <b>${r.rate == null ? '－' : f1(r.rate)}</b></span><span>あと <b>${r.left == null ? '－' : f1(r.left) + ' 日'}</b></span>
-      <span>発注点 <b>${r.rop == null ? '－' : f1(r.rop)}</b>${r.noLead ? '（リードタイム未入力）' : ''}</span></div>${order}</div>
+      <span>発注点 <b>${r.rop == null ? '－' : f1(r.rop)}</b>${r.noLead ? '（リードタイム未入力）' : ''}</span>${ORD_OK ? `<span>発注中 <b>${r.ord.toLocaleString('ja-JP')}</b></span>` : ''}</div>${order}</div>
       <div class="qty">${Number(r.now).toLocaleString('ja-JP')}<small>今の数</small></div></div></li>`;
   }).join('') : '<li class="note">資材がまだ登録されていません。</li>';
 }
+$('#stockList').addEventListener('click', e => {
+  const b = e.target.closest('button[data-req]'); if (!b) return;
+  tab('order'); $('#oCode').value = b.dataset.req; $('#oQty').value = b.dataset.qty; renderOrderForm();
+  $('#oCode').closest('.box').scrollIntoView({block: 'start'});
+});
 function fillSelect(sel) {
   const el = $(sel), cur = el.value;
   el.innerHTML = '<option value="">選んでください</option>' + active().map(m => `<option value="${esc(m.code)}">${esc(m.name)}（${esc(m.code)}）</option>`).join('');
@@ -601,6 +730,124 @@ $('#mSave').addEventListener('click', () => {
   renderAll(); flush();
 });
 
+// ---- 発注 ----
+const md = d => d ? esc(String(d).slice(5, 10).replace('-', '/')) : '';
+const ORD_SRC = {auto: '自動', manual: '手で作った'};
+let oOpen = null;   // 開いている入力欄 {id, act:'ordered'|'recv', val}
+function sendOrd(item) {
+  QUEUE.push({t: 'ord', at: jst(), item}); saveQ(); renderAll(); flush();
+}
+function ordLi(o) {
+  const lot = num((mOf(o.code) || {}).lot), t = today();
+  const lotTxt = o.lots ? `（${esc(o.lots)} ロット）` : lot && Number(o.qty) % lot === 0 ? `（${Number(o.qty) / lot} ロット）` : '';
+  const facts = [`<span>${esc(o.code)}</span>`, o.supplier ? `<span>仕入先 <b>${esc(o.supplier)}</b></span>` : '<span>仕入先 未登録</span>'];
+  if (o.need) facts.push(`<span>必要日 <b class="${OPEN[o.state] && o.need <= t ? 'warn' : ''}">${md(o.need)}</b></span>`);
+  facts.push(`<span>作成 ${short(o.created)}${ORD_SRC[o.src] ? '（' + ORD_SRC[o.src] + '）' : ''}</span>`);
+  if (o.state !== '依頼中' && o.by) facts.push(`<span>発注した人 <b>${esc(o.by)}</b>${o.orderedAt ? ' ' + short(o.orderedAt) : ''}</span>`);
+  if (o.state === '発注済') { const late = o.eta && o.eta < t; facts.push(`<span>入荷予定 <b class="${late ? 'warn' : ''}">${o.eta ? md(o.eta) : '未定'}${late ? '（過ぎています）' : ''}</b></span>`); }
+  if (o.state === '入荷済') facts.push(`<span>入荷 <b>${Number(o.recvQty).toLocaleString('ja-JP')}</b> ${short(o.recvAt)}</span>`);
+  if (o.memo) facts.push(`<span>${esc(o.memo)}</span>`);
+  if (o.pend) facts.push('<span class="warn">送信待ち</span>');
+  let act = '';
+  if (OPEN[o.state] && !o.pend) {
+    if (oOpen && oOpen.id === o.id) {
+      act = oOpen.act === 'ordered'
+        ? `<div class="oform"><div class="row"><label class="f" style="margin:0"><span>入荷予定日（空ならリードタイムから）</span><input type="date" data-oval value="${esc(oOpen.val || '')}"></label></div>
+           <div class="row" style="margin-top:8px"><button type="button" data-act="close">やめる</button><button type="button" class="pri" data-act="ok">発注したので記録</button></div></div>`
+        : `<div class="oform"><div class="row"><label class="f" style="margin:0"><span>届いた数（足りなければ届いた分だけ）</span><input class="n" inputmode="numeric" data-oval value="${esc(oOpen.val || '')}"></label></div>
+           <div class="row" style="margin-top:8px"><button type="button" data-act="close">やめる</button><button type="button" class="pri" data-act="ok">届いたので記録</button></div></div>`;
+    } else {
+      act = `<div class="obtn">${o.state === '依頼中' ? '<button type="button" class="pri" data-act="ordered">発注した</button>' : '<button type="button" class="pri" data-act="recv">届いた</button>'}<button type="button" data-act="cancel" style="flex:0 0 auto">取消</button></div>`;
+    }
+  }
+  return `<li data-oid="${esc(o.id)}" class="${o.pend ? 'pendo' : ''}"><div class="it"><div class="nm"><b>${esc(o.name || (mOf(o.code) || {}).name || o.code)}</b> ${o.state === '取消' ? '<span class="tag gray">取消</span>' : o.state === '入荷済' ? '<span class="tag">入荷済</span>' : ''}
+    <div class="facts">${facts.join('')}</div></div><div class="qty">${Number(o.qty).toLocaleString('ja-JP')}<small>枚・個${lotTxt}</small></div></div>${act}</li>`;
+}
+function renderOrder() {
+  const btn = $('#tabs button[data-t=order]'), list = ordersNow();
+  const nReq = list.filter(o => o.state === '依頼中').length;
+  btn.innerHTML = '発注' + (ORD_OK && nReq ? ` <span class="tag red">${nReq}</span>` : '');
+  $('#ordOld').innerHTML = ORD_OK ? '' : `<div class="guide"><b>発注はまだ使えません</b><div class="note" style="margin-top:4px">受け口（Apps Script）を新しい版で公開し直すと使えます。${DATA.now ? '' : 'または「最新にする」を押してください。'}ほかのタブは今どおり使えます。</div></div>`;
+  $('#ordBody').hidden = !ORD_OK;
+  if (!ORD_OK) return;
+  const byT = (k) => (a, b) => String(a[k] || '') < String(b[k] || '') ? -1 : String(a[k] || '') > String(b[k] || '') ? 1 : 0;
+  const req = list.filter(o => o.state === '依頼中').sort(byT('created'));
+  const ord = list.filter(o => o.state === '発注済').sort(byT('eta'));
+  const done = list.filter(o => !OPEN[o.state]).sort((a, b) => -byT('k')({k: a.recvAt || a.created}, {k: b.recvAt || b.created})).slice(0, 30);
+  if (oOpen && !list.some(o => o.id === oOpen.id && OPEN[o.state] && !o.pend)) oOpen = null;
+  $('#oReq').innerHTML = req.length ? req.map(ordLi).join('') : '<li class="note">ありません。</li>';
+  $('#oOrd').innerHTML = ord.length ? ord.map(ordLi).join('') : '<li class="note">ありません。</li>';
+  $('#oDone').innerHTML = done.length ? done.map(ordLi).join('') : '<li class="note">まだありません。</li>';
+  $('#oDoneBox').querySelector('summary').textContent = `入荷済・取消（最近 ${done.length} 件）`;
+  const f = $('[data-oval]'); if (f) f.addEventListener('input', () => { if (oOpen) oOpen.val = f.value; });
+  renderOrderForm();
+}
+function renderOrderForm() {
+  fillSelect('#oCode');
+  const m = mOf($('#oCode').value), lot = m && num(m.lot);
+  const op = m ? openOrders().filter(o => o.code === m.code) : [];
+  $('#oInfo').innerHTML = m ? esc(`今の数 ${(stockNow()[m.code] || {stock: 0}).stock} ・ 1ロット ${lot ? lot + ' 枚' : '未登録'}${m.supplier ? ' ・ ' + m.supplier : ''}`) +
+    (op.length ? `<div class="warn">この資材はもう発注が開いています（${op.map(o => esc(o.state) + ' ' + Number(o.qty).toLocaleString('ja-JP')).join('・')}）</div>` : '') : '';
+  $('#oLots').innerHTML = lot ? [1, 2, 3, 5, 10].map(n => `<button type="button" data-n="${n}">${n}ロット</button>`).join('') : '';
+}
+$('#oCode').addEventListener('change', renderOrderForm);
+$('#oLots').addEventListener('click', e => { const b = e.target.closest('button[data-n]'); if (!b) return; const m = mOf($('#oCode').value); $('#oQty').value = Number(b.dataset.n) * num(m.lot); });
+$('#oSave').addEventListener('click', () => {
+  if (!ORD_OK) { say('受け口を公開し直すと使えます', 'bad'); return; }
+  const by = needName(); if (!by) return;
+  const code = $('#oCode').value, q = num($('#oQty').value), need = $('#oNeed').value;
+  if (!code) { say('資材を選んでください', 'bad'); return; }
+  if (q == null || q <= 0 || q !== Math.floor(q)) { say('数を整数で入れてください', 'bad'); return; }
+  if (need && !/^\d{4}-\d{2}-\d{2}$/.test(need)) { say('必要日の形が正しくありません', 'bad'); return; }
+  const m = mOf(code), lot = num(m.lot);
+  const op = openOrders().filter(o => o.code === code);
+  let force = false;
+  if (op.length) { if (!confirm(`${m.name} はもう発注が開いています（${op.map(o => o.state + ' ' + o.qty).join('・')}）。それでも別に作りますか？`)) return; force = true; }
+  const memo = [$('#oMemo').value.trim(), '依頼：' + by].filter(Boolean).join(' ');
+  sendOrd({action: 'mat_order_create', items: [{id: 'M' + jst().replace(/\D/g, '') + '-' + Math.random().toString(36).slice(2, 6), code, qty: q,
+    lots: lot && q % lot === 0 ? q / lot : '', need, eta: '', src: 'manual', memo, force}]});
+  $('#oQty').value = ''; $('#oNeed').value = ''; $('#oMemo').value = '';
+  say(`発注依頼を作りました：${m.name} ${q.toLocaleString('ja-JP')}`, 'good');
+});
+$('#ordBody').addEventListener('click', e => {
+  const b = e.target.closest('button[data-act]'); if (!b) return;
+  const li = b.closest('li[data-oid]'); if (!li) return;
+  const id = li.dataset.oid, o = ordersNow().find(x => x.id === id);
+  if (!o || !OPEN[o.state] || o.pend) { renderOrder(); return; }   // もう押した・状態が変わった（二重押しを防ぐ）
+  const a = b.dataset.act;
+  if (a === 'close') { oOpen = null; renderOrder(); return; }
+  if (a === 'ordered' || a === 'recv') {
+    if (!needName()) return;
+    oOpen = {id, act: a, val: a === 'recv' ? String(o.qty) : (o.eta || '')}; renderOrder();
+    const f = $(`li[data-oid="${CSS.escape(id)}"] [data-oval]`); if (f) f.focus();
+    return;
+  }
+  const by = needName(); if (!by) return;
+  if (a === 'cancel') {
+    if (!confirm(`${o.name} ${o.qty} の発注を取り消しますか？`)) return;
+    b.disabled = true; oOpen = null;
+    sendOrd({action: 'mat_order_update', id, state: '取消', by});
+    say(`取り消しました：${o.name}`, 'good'); return;
+  }
+  if (a === 'ok' && oOpen && oOpen.id === id) {
+    const v = (($(`li[data-oid="${CSS.escape(id)}"] [data-oval]`) || {}).value || '').trim();
+    if (oOpen.act === 'ordered') {
+      if (v && !/^\d{4}-\d{2}-\d{2}$/.test(v)) { say('入荷予定日の形が正しくありません', 'bad'); return; }
+      b.disabled = true; oOpen = null;
+      const it = {action: 'mat_order_update', id, state: '発注済', by}; if (v) it.eta = v;
+      sendOrd(it);
+      say(`発注したと記録しました：${o.name}`, 'good');
+    } else {
+      const q = num(v);
+      if (q == null || q <= 0 || q !== Math.floor(q)) { say('届いた数を整数で入れてください', 'bad'); return; }
+      if (q > Number(o.qty) && !confirm(`発注の数（${o.qty}）より多いです。${q} で記録しますか？`)) return;
+      b.disabled = true; oOpen = null;
+      sendOrd({action: 'mat_order_update', id, state: '入荷済', by, qty: q});
+      say(`届いたと記録しました：${o.name} ＋${q}（在庫に入りました）`, 'good');
+    }
+  }
+});
+
 function renderHist() {
   const k = $('#hKind').value, nm = c => (mOf(c) || {name: c}).name;
   const ev = allEvents().filter(e => !k || e.kind === k).sort((a, b) => a.at < b.at ? 1 : a.at > b.at ? -1 : 0).slice(0, 300);
@@ -611,7 +858,7 @@ function renderHist() {
 }
 $('#hKind').addEventListener('change', renderHist);
 
-function renderAll() { renderGuide(); renderStock(); renderIn(); renderCount(); renderUse(); renderMaster(); renderHist(); showQ(); }
+function renderAll() { renderGuide(); renderStock(); renderOrder(); renderIn(); renderCount(); renderUse(); renderMaster(); renderHist(); showQ(); }
 
 // ---- タブ ----
 function tab(t) {
