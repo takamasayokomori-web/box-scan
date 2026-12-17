@@ -122,7 +122,7 @@ h2 { font-size: 17px; margin: 0 0 10px; }
     <h1 id="title">今日の出荷</h1>
     <span class="clock" id="clock"></span>
     <span class="fresh" id="made"></span>
-    <div class="tools"><button id="theme" type="button">表示の明暗</button><button id="tbl" type="button">表で見る</button></div>
+    <div class="tools"><button id="theme" type="button">表示の明暗</button></div>
     <div class="notes" id="notes"></div>
   </header>
   <div id="app"><div class="empty">読み込み中…</div></div>
@@ -154,7 +154,7 @@ $('theme').onclick = () => {
   const dark = getComputedStyle(document.querySelector('.viz-root')).colorScheme === 'dark';
   document.documentElement.dataset.theme = dark ? 'light' : 'dark'; try { localStorage.setItem('live-theme', dark ? 'light' : 'dark'); } catch (e) {}
 };
-let showTable = false; $('tbl').onclick = () => { showTable = !showTable; render(); };
+let showTable = false;   // 12/17 グラフ・表は外した
 let D = null, SRC = '', FAIL = '', API_ERR = false;
 
 // 12/17：データは受け口（Apps Script の live_get）から20秒ごとに読む。読めないときだけ GitHub の live.enc（10分ごとの控え）を読む
@@ -273,17 +273,8 @@ function render() {
       <div>ハンディ（直近30分）<b>${n}台</b><span class="step"><button type="button" onclick="setStaff(staff()-1)" aria-label="1台減らす">−</button><button type="button" onclick="setStaff(staff()+1)" aria-label="1台増やす">＋</button></span>1台あたり 時速${D.rate_work != null ? D.rate_work : (rate ? rate.toFixed(1) : '-')}件</div>
     </div></div>
     <div class="card handycard"><h2>ハンディごと（今日・ピッキング＝梱包）</h2>${handyTable()}</div></div>`;
-  h += `<div class="card chartcard" style="margin-top:12px"><h2>時間ごとの進み具合</h2>${showTable ? histTable() : chart()}</div>`;
+  // 12/17 横森さん「グラフいらねえんじゃねえかな」：時間ごとの進み具合（グラフ・表）は出さない
   $('app').innerHTML = h;
-  if (!showTable) hookTip();
-  // ?tv：グラフの縦横比を、残った枠の大きさに合わせて描き直す（1回だけ）
-  if (TV && !showTable) {
-    const box = document.querySelector('.chartwrap'), r = box && box.getBoundingClientRect();
-    if (r && r.width > 0 && r.height > 40) {
-      const want = Math.max(120, Math.round(1000 * r.height / r.width));
-      if (Math.abs(want - TVH) > 4) { TVH = want; box.querySelector('svg').outerHTML = chartSvg(); hookTip(); }
-    }
-  }
 }
 let TVH = 200;
 const pd = s => s ? new Date(String(s).replace(' ', 'T')) : null;
