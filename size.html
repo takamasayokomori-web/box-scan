@@ -53,6 +53,7 @@ ul.list li img.th{width:64px;height:64px;object-fit:contain;background:#fff;bord
 ul.list li .noimg{width:64px;height:64px;flex:0 0 64px;border:1px dashed var(--rule);border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--mut)}
 ul.list li .meas{flex:0 0 auto;min-height:44px;padding:0 14px;border-radius:8px;border:0;background:#ffd814;font-weight:700;font-size:15px}
 ul.list li.ns{opacity:.55} ul.list li.skip{opacity:.7}
+ul.list li.busy{opacity:.55} .tag.busy{background:#fff3cd;color:#7a5600}
 .locbig{font-size:16px;font-weight:700;color:var(--ink,#111)}
 .alt{font-size:13px;color:var(--mut)}
 #form.inline{margin:6px 0 10px;border:2px solid #ffd814}
@@ -219,6 +220,12 @@ const hm = d => String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinute
 const mine = jan => REC.some(r => r.jan === jan);
 const formOpen = () => cur && !$('#form').classList.contains('hidden');
 function warnGone() {
+  // 12/21：受け口で、ほかの端末が送った測り済み
+  const d = cur && !mine(cur) && srvDone(cur) ? SRV.done[cur] : null;
+  if (d) {
+    $('#fGone').textContent = `この商品は ${d.by || 'ほかの端末'}さんが測り済みです${d.t ? '（' + new Date(d.t).toLocaleString('ja-JP', {month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit'}) + '）' : ''}。測り直さなくて大丈夫です。「やめる」で閉じてください（保存すると、この値で上書きします）。`;
+    $('#fGone').classList.remove('hidden'); return true;
+  }
   if (!cur || mine(cur) || LIST.some(x => x.jan === cur) || !GONE[cur]) { $('#fGone').classList.add('hidden'); return false; }
   $('#fGone').textContent = 'この商品はほかの端末で測り済みです（一覧から外れました）。測り直さなくて大丈夫です。「やめる」で閉じてください（保存すると、この値で上書きします）。';
   $('#fGone').classList.remove('hidden');
@@ -276,15 +283,71 @@ async function loadList(bg) {
   } finally { loading = false; if (to) clearTimeout(to); }
 }
 loadList(false);
+setTimeout(() => loadState(), 1500);
 setInterval(() => { if (document.visibilityState === 'visible') loadList(true); }, 60000);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Date.now() - lastLoad > 15000) loadList(true); });
 window.addEventListener('pageshow', e => { if (e.persisted) loadList(true); });
 window.addEventListener('online', () => loadList(true));
 
+// 12/21 横森さん「複数端末で操作すると情報がアップデートされずに二重で登録になりそう」：
+// 一覧（size.enc）は会社の PC を通るので数分遅れる。受け口から直接、測り済み（送られた分）と「測定中」を20秒ごとに読む。
+// 受け口が古い・電波が悪いときは何もしない（今までどおり測れる）
+let DEV = localStorage.getItem('size-dev');
+if (!DEV) { DEV = 'D' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); localStorage.setItem('size-dev', DEV); }
+let RK = null;
+async function rkey() {
+  if (RK) return RK; const k = localStorage.getItem('box-key'); if (!k) return null;
+  const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('haco-logi-read:' + k));
+  RK = [...new Uint8Array(h)].map(b => b.toString(16).padStart(2, '0')).join(''); return RK;
+}
+const SRV = {done: {}, claims: {}, skew: 0};
+const SZ_MS = 15 * 60 * 1000;
+// 受け口がまだ古い（sz_ を知らない）ときは forbidden が返る。そのときは10分おいてから聞き直す（受け口のロックを無駄に取らない）
+let szOff = 0;
+async function szCall(body, ms) {
+  const rk = await rkey(); if (!rk || Date.now() - szOff < 600000) return null;
+  const ac = window.AbortController ? new AbortController() : null; const to = ac && setTimeout(() => ac.abort(), ms || 15000);
+  try {
+    const r = await fetch(SEND_URL, Object.assign({method: 'POST', body: JSON.stringify(Object.assign({rk}, body))}, ac ? {signal: ac.signal} : {}));
+    const j = await r.json(); if (j && j.error === 'forbidden') szOff = Date.now(); return j && j.ok ? j : null;
+  } catch (e) { return null; } finally { if (to) clearTimeout(to); }
+}
+function takeClaims(j) { if (j && j.claims) { SRV.claims = j.claims; if (j.now) SRV.skew = j.now - Date.now(); } }
+// 「ネコポス入る」だけの記録は大・小の登録し直しが要るので、測り済みに数えない（PC の一覧と同じ）
+const srvDone = jan => { const d = SRV.done[jan]; return !!d && String(d.slot || '').split('・')[0] !== 'ネコポス入る'; };
+const busyBy = jan => { const c = SRV.claims[jan]; return c && c.dev !== DEV && (Date.now() + SRV.skew - c.t) < SZ_MS ? c : null; };
+const release = jan => { if (jan) szCall({action: 'sz_claim', jan, dev: DEV, release: true}); };
+let stateBusy = false, lastSig = '';
+async function loadState() {
+  if (stateBusy) return; stateBusy = true;
+  try {
+    if (REC.some(r => !r.sent)) sendDims(true).catch(() => {});   // 送れていない分を電波が戻ったら送る
+    const j = await szCall({action: 'sz_state'}); if (!j) return;
+    SRV.done = j.done || {}; takeClaims(j);
+    const sig = LIST.map(x => x.jan + (srvDone(x.jan) ? '+' : '') + ((busyBy(x.jan) || {}).by || '')).join(',');
+    if (sig === lastSig) return; lastSig = sig;
+    if (formOpen()) { pendingRender = true; if (warnGone()) say('入力中の商品は、ほかの端末で測り済みです。', 'bad'); }
+    else renderKeep();
+  } finally { stateBusy = false; }
+}
+setInterval(() => { if (document.visibilityState === 'visible') loadState(); }, 20000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') loadState(); });
+window.addEventListener('online', () => loadState());
+async function claimCur(jan) {
+  const by = ($('#by').value && $('#by').value !== '__add') ? $('#by').value : '';
+  const j = await szCall({action: 'sz_claim', jan, dev: DEV, by}); if (!j) return;
+  takeClaims(j);
+  if (!j.taken || cur !== jan) return;
+  const t = new Date(j.taken.t - SRV.skew);
+  if (confirm(`${j.taken.by || 'ほかの端末'}さんが ${hm(t)} からこの商品を測っています。\n二重にならないよう、ほかの商品に進んでください。\n\nそれでも測りますか？`)) {
+    takeClaims(await szCall({action: 'sz_claim', jan, dev: DEV, by, force: true}));
+  } else if (cur === jan) $('#cancel').click();
+}
+
 const item = jan => LIST.find(x => x.jan === jan) || GONE[jan];
 // 自分が保存した商品は、その日のあいだ（と送る前）は一覧に出さない。翌日以降は PC 側の一覧（測り済みは外れる）に任せる
 const today = () => new Date().toLocaleDateString('ja-JP');
-const done = jan => REC.some(r => r.jan === jan && (!r.sent || String(r.at || '').startsWith(today()))) || (item(jan) || {}).measured;
+const done = jan => REC.some(r => r.jan === jan && (!r.sent || String(r.at || '').startsWith(today()))) || (item(jan) || {}).measured || srvDone(jan);
 function render() {
   pendingRender = false;
   const unsent = REC.filter(r => !r.sent).length;
@@ -300,8 +363,9 @@ function render() {
       : PH.urls[x.jan] ? `<label class="phwrap noimg" data-photo="1"><img class="th" src="${PH.urls[x.jan]}" alt=""><small>撮影済</small></label>`
       : '<label class="noimg" data-photo="1"><b>📷</b>写真を撮る</label>';
     const alt = (x.locs || []).filter(l => l[0] !== x.loc).map(l => `${esc(l[0])}（${l[1]}）`).join('・');
-    const tags = (x.nostock ? '<span class="tag">在庫なし</span> ' : '') + (SK.includes(x.jan) ? '<span class="tag">見つからず</span> ' : '') + (x.redo ? '<span class="tag">ネコポス大・小を登録</span> ' : '') + (x.prio ? '<span class="tag">優先</span>' : '');
-    return `<li data-jan="${esc(x.jan)}" class="${x.nostock ? 'ns' : ''} ${SK.includes(x.jan) ? 'skip' : ''}">${img}<div class="nm"><span class="locbig">${esc(x.loc || 'ロケ不明')}</span> ${tags}<b>${esc(x.name)}</b><span>${esc(x.jan)}</span>${alt ? `<div class="alt">ほかのロケ：${alt}</div>` : ''}</div><button type="button" class="meas">測る</button></li>`;
+    const bz = busyBy(x.jan);
+    const tags = (bz ? `<span class="tag busy">${esc(bz.by ? bz.by + 'さんが測定中' : 'ほかの端末で測定中')}</span> ` : '') + (x.nostock ? '<span class="tag">在庫なし</span> ' : '') + (SK.includes(x.jan) ? '<span class="tag">見つからず</span> ' : '') + (x.redo ? '<span class="tag">ネコポス大・小を登録</span> ' : '') + (x.prio ? '<span class="tag">優先</span>' : '');
+    return `<li data-jan="${esc(x.jan)}" class="${x.nostock ? 'ns' : ''} ${SK.includes(x.jan) ? 'skip' : ''} ${bz ? 'busy' : ''}">${img}<div class="nm"><span class="locbig">${esc(x.loc || 'ロケ不明')}</span> ${tags}<b>${esc(x.name)}</b><span>${esc(x.jan)}</span>${alt ? `<div class="alt">ほかのロケ：${alt}</div>` : ''}</div><button type="button" class="meas">測る</button></li>`;
   }).join('')
     : '<li class="note">' + (LIST.length ? '一覧の商品はすべて測りました。' : '一覧がまだ読めていません（合言葉入りのリンクで一度開いてください）。') + '</li>';
 }
@@ -437,6 +501,7 @@ function open(jan, li) {
   if (curLi) { curLi.after($('#form')); $('#form').classList.add('inline'); } else homeForm();
   $('#form').classList.remove('hidden'); 
   $('#form').scrollIntoView({behavior: 'smooth', block: curLi ? 'nearest' : 'start'});
+  claimCur(jan);   // 12/21：ほかの端末に「測定中」と出す（ほかの人が先に開いていれば確かめる）
 }
 $('#notFound').addEventListener('click', () => {
   const it = item(cur) || {}; const alt = (it.locs || []).filter(l => l[0] !== it.loc);
@@ -446,6 +511,7 @@ $('#notFound').addEventListener('click', () => {
   if (alt.length && !box.dataset.once) { box.dataset.once = '1'; return; }
   delete box.dataset.once;
   const sk = skips(); if (!sk.includes(cur)) { sk.push(cur); localStorage.setItem('size-skip', JSON.stringify(sk)); }
+  release(cur);
   const nextJan = nextOf(cur); $('#form').classList.add('hidden'); cur = null; render(); goNext(nextJan);
 });
 // 次の行（今の行のすぐ下）を覚えて、描き直したあとそこへ寄せる
@@ -453,6 +519,7 @@ function nextOf(jan) { const li = document.querySelector(`#todo li[data-jan="${C
 function goNext(jan) { const li = jan && document.querySelector(`#todo li[data-jan="${CSS.escape(jan)}"]`); if (li) li.scrollIntoView({block: 'center'}); }
 $('#cancel').addEventListener('click', () => {
   const stale = cur && !LIST.some(x => x.jan === cur) && document.querySelector(`#todo li[data-jan="${CSS.escape(cur)}"]`);
+  release(cur);
   $('#form').classList.add('hidden'); $('#fGone').classList.add('hidden'); cur = null; say('');
   if (pendingRender || stale) renderKeep();   // 入力中に外れた行・増えた商品を、閉じたところで反映
 });
@@ -475,21 +542,33 @@ $('#saveBtn').addEventListener('click', () => {
   const shown = [dimsIn.length ? dimsIn.join(' × ') + ' cm' : '', g !== '' ? g + ' g' : '', slotV].filter(Boolean).join('・');
   say(`保存しました（${shown}）${neko ? '：ネコポスの大きさです' : ''}。次の商品を撮ってください。`, 'good');
   const nextJan = nextOf(cur); cur = null; render(); goNext(nextJan);
+  // 12/21：保存したらすぐ送る（送れなければ端末に残し、20秒ごとにやり直す）。送られると受け口が「測定中」を外す
+  sendDims(true).then(n => { if (n) $('#status').textContent += '（送信済み）'; })
+    .catch(() => { $('#status').textContent += '（電波が弱く、まだ送れていません。自動でやり直します）'; });
 });
+let sending = false;
+async function sendDims(quiet) {
+  const todo = REC.filter(r => !r.sent); if (!todo.length || sending) return 0;
+  sending = true;
+  try {
+    const r = await fetch(SEND_URL, { method: 'POST', body: JSON.stringify({ action: 'size', key: SEND_KEY, items: todo }) });
+    const j = await r.json();
+    if (!j.ok) throw new Error(j.error || '受け付けられませんでした');
+    const id = 'S' + Date.now().toString(36); todo.forEach(x => x.sent = id); saveRec();
+    if (formOpen()) pendingRender = true; else renderKeep();
+    return todo.length;
+  } finally { sending = false; }
+}
 
 $('#sendBtn').addEventListener('click', async () => {
   const todo = REC.filter(r => !r.sent);
   await phLoad();
   const phs = PH.list.filter(p => !p.sent);
   if (!todo.length && !phs.length) { say('送るデータはありません。', ''); return; }
+  if (sending) { say('自動で送信しているところです。少し待ってからもう一度押してください。', ''); return; }
   say('送信しています…');
   try {
-    if (todo.length) {
-      const r = await fetch(SEND_URL, { method: 'POST', body: JSON.stringify({ action: 'size', key: SEND_KEY, items: todo }) });
-      const j = await r.json();
-      if (!j.ok) throw new Error(j.error || '受け付けられませんでした');
-      const id = 'S' + Date.now().toString(36); todo.forEach(x => x.sent = id); saveRec(); render();
-    }
+    if (todo.length) await sendDims(false);
     // 写真は1枚ずつ（1回の通信を小さくして、途中で切れても続きから送れるように）
     let n = 0;
     for (const p of phs) {
