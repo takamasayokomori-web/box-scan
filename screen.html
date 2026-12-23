@@ -9,9 +9,11 @@
 /* 12/17 現場の TV（Fire TV の Silk）に一度開いておく入れ物。中の iframe に決まったページを出し、
    20秒ごとに受け口へ「生きています・いまこのページ」を知らせ、事務所の管理画面（screens.html）からの指示で切り替える */
 html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
-#fr { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; background: #000; display: block; }
+/* 12/23：右下の札が Live の右下（ハンディの注意書き）に重なっていたので、札の分（18px）だけ下を空けて中のページを置く */
+body { background: #000; }
+#fr { position: fixed; top: 0; left: 0; width: 100%; height: calc(100% - 18px); border: 0; background: #000; display: block; }
 #fr.off { display: none; }
-#tag { position: fixed; right: 6px; bottom: 4px; z-index: 5; font: 11px/1.3 "Noto Sans JP", "Yu Gothic UI", sans-serif;
+#tag { position: fixed; right: 6px; bottom: 1px; z-index: 5; font: 11px/1.3 "Noto Sans JP", "Yu Gothic UI", sans-serif;
   color: #bbb; background: rgba(0, 0, 0, .45); padding: 1px 6px; border-radius: 4px; pointer-events: none; opacity: .7;
   font-variant-numeric: tabular-nums; }
 #tag.ng { color: #f0a080; }
@@ -25,7 +27,7 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
 <div id="msg"></div>
 <div id="tag"></div>
 <script>
-const VER = '1223s2';
+const VER = '1223s3';
 const SEND_URL = 'https://script.google.com/macros/s/AKfycbwCR6Y3rWF5pzhwpN8HlKLkKyR5QpxT4s4vXaHBv3qtbxSgwu-xFGTn8arPLuav_1nH/exec';
 // 出してよいページはこの3つだけ（受け口の SCR_PAGES と同じ。名前の出るページは入れない）
 const PAGES = {'live-tv': 'live.html?tv', 'live': 'live.html', 'blank': ''};
