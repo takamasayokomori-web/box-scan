@@ -123,6 +123,77 @@ h2 { font-size: 17px; margin: 0 0 10px; }
 .tv .chartcard { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; margin-top: 0 !important; padding: 1.2vh 1vw; }
 .tv .chartcard h2 { font-size: 2.4vh; margin-bottom: .6vh; } .tv .legend { font-size: 2vh; margin-bottom: .4vh; }
 .tv .chartwrap { flex: 1 1 auto; min-height: 0; } .tv .chartwrap svg { height: 100%; }
+
+/* 12/23 横森さん「VIVANT っぽく、かっこよく」：作戦指令室風（暗い地・格子・HUD の角・琥珀と青緑の光）。明暗の切り替えに関係なく常にこの見た目 */
+.viz-root, :root[data-theme] .viz-root {
+  color-scheme: dark;
+  --surface-0: #05080b; --surface-1: rgba(14, 22, 28, .82); --line: #1f3a44;
+  --text-primary: #e6f1f2; --text-secondary: #7fa3a9;
+  --series-1: #3fd0ff; --series-2: #ffb020; --series-3: #2ee6a6; --series-4: #c58cff; --series-5: #ff5c5c; --ref: #4a6a70;
+  --good: #2ee6a6; --good-bg: rgba(46, 230, 166, .08); --warn: #ffb020; --warn-bg: rgba(255, 176, 32, .08); --bad: #ff5c5c; --bad-bg: rgba(255, 92, 92, .1);
+  --hud: #ffb020; --hud2: #3fd0ff;
+}
+.viz-root {
+  background:
+    radial-gradient(ellipse at 50% -10%, rgba(63, 208, 255, .10), transparent 60%),
+    linear-gradient(rgba(63, 208, 255, .045) 1px, transparent 1px) 0 0 / 40px 40px,
+    linear-gradient(90deg, rgba(63, 208, 255, .045) 1px, transparent 1px) 0 0 / 40px 40px,
+    #05080b;
+  font-family: "BIZ UDGothic", "Noto Sans JP", "Yu Gothic UI", sans-serif; letter-spacing: .02em; position: relative;
+}
+.viz-root::after { content: ''; position: fixed; inset: 0; pointer-events: none;
+  background: repeating-linear-gradient(0deg, rgba(0, 0, 0, .18) 0 1px, transparent 1px 3px); mix-blend-mode: multiply; }
+header { border-bottom: 1px solid var(--line); padding-bottom: 10px; position: relative; }
+header::before { content: 'HACO-LOGI // SHIZUOKA OPERATIONS'; display: block; width: 100%; font: 700 12px/1 Consolas, "Courier New", monospace;
+  letter-spacing: .35em; color: var(--hud); opacity: .85; margin-bottom: 6px; }
+h1 { font-weight: 700; letter-spacing: .08em; text-shadow: 0 0 18px rgba(63, 208, 255, .25); }
+.clock, .tile .v, .nums b, .fresh { font-family: Consolas, "Courier New", "BIZ UDGothic", monospace; }
+.clock { color: var(--hud); text-shadow: 0 0 14px rgba(255, 176, 32, .5); }
+.clock::before { content: '●'; color: var(--bad); font-size: .5em; vertical-align: middle; margin-right: .4em; animation: blink 1.2s steps(2, start) infinite; }
+@keyframes blink { to { visibility: hidden; } }
+.tile, .card { background: var(--surface-1); border: 1px solid var(--line); border-radius: 2px; position: relative;
+  box-shadow: inset 0 0 30px rgba(63, 208, 255, .05), 0 0 0 1px rgba(0, 0, 0, .4); backdrop-filter: blur(2px); }
+.tile::after, .card::after { content: ''; position: absolute; inset: -1px; pointer-events: none;
+  background:
+    linear-gradient(var(--hud2), var(--hud2)) top left / 14px 2px no-repeat, linear-gradient(var(--hud2), var(--hud2)) top left / 2px 14px no-repeat,
+    linear-gradient(var(--hud2), var(--hud2)) top right / 14px 2px no-repeat, linear-gradient(var(--hud2), var(--hud2)) top right / 2px 14px no-repeat,
+    linear-gradient(var(--hud2), var(--hud2)) bottom left / 14px 2px no-repeat, linear-gradient(var(--hud2), var(--hud2)) bottom left / 2px 14px no-repeat,
+    linear-gradient(var(--hud2), var(--hud2)) bottom right / 14px 2px no-repeat, linear-gradient(var(--hud2), var(--hud2)) bottom right / 2px 14px no-repeat; opacity: .7; }
+.tile .k { text-transform: none; letter-spacing: .06em; color: var(--text-secondary); }
+.tile .k .no { font: 700 .8em Consolas, monospace; color: var(--hud); letter-spacing: .15em; margin-right: 2px; }
+.tile .v { text-shadow: 0 0 20px currentColor; font-weight: 700; }
+.flow .tile .v { color: var(--text-primary); }
+.sw { border-radius: 0; box-shadow: 0 0 8px currentColor; }
+.bar { height: 6px; border-radius: 0; background: rgba(63, 208, 255, .08); }
+.bar > i { border-radius: 0; box-shadow: 0 0 10px currentColor; }
+.flow .tile + .tile::before { content: '»'; color: var(--hud); font-size: 20px; text-shadow: 0 0 8px var(--hud); }
+.tile.prog .v { color: var(--good); }
+.tile.rest { border: 1px solid var(--hud); box-shadow: inset 0 0 40px rgba(255, 176, 32, .12), 0 0 18px rgba(255, 176, 32, .15); }
+.tile.rest .v { color: var(--hud); }
+.msg { border-radius: 2px; border-left: 4px solid currentColor; letter-spacing: .04em; }
+.msg span { font-family: Consolas, monospace; }
+.nums b { color: var(--hud2); text-shadow: 0 0 12px rgba(63, 208, 255, .35); }
+.fresh { color: var(--text-secondary); font-size: 15px; font-weight: 400; }
+button { border-radius: 2px; background: transparent; border-color: var(--line); color: var(--text-secondary); }
+th { color: var(--hud); font: 700 .85em Consolas, "BIZ UDGothic", monospace; letter-spacing: .1em; }
+th, td { border-bottom: 1px solid var(--line); }
+h2 { color: var(--hud); letter-spacing: .12em; font-size: 15px; }
+h2::before { content: '▌'; color: var(--hud2); margin-right: 6px; }
+.tv .fresh { font-size: 2.2vh; }
+.tv header::before { font-size: 1.5vh; margin-bottom: .6vh; }
+#theme { display: none; }
+.flow .tile .k { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tv .flow .tile .k { font-size: 2.1vh; }
+.tile .v { text-shadow: 0 0 14px color-mix(in srgb, currentColor 55%, transparent); }
+
+/* 12/23 横森さん案：時間帯で出てくる人が変わり、ひとこと言う（無線の通信風） */
+.comms { display: flex; align-items: center; gap: 14px; border: 1px solid var(--line); border-left: 4px solid var(--hud); background: rgba(255,176,32,.05);
+  padding: 8px 14px; margin-bottom: 12px; font-size: 18px; }
+.comms .who { font: 700 13px Consolas, monospace; color: var(--hud); letter-spacing: .2em; white-space: nowrap; }
+.comms .who b { display: block; font: 700 16px "BIZ UDGothic", sans-serif; color: var(--text-primary); letter-spacing: .05em; }
+.comms .say::before { content: '「'; color: var(--text-secondary); } .comms .say::after { content: '」'; color: var(--text-secondary); }
+.comms .sig { margin-left: auto; font: 12px Consolas, monospace; color: var(--hud2); opacity: .8; }
+.tv .comms { font-size: 3vh; padding: 1vh 1.2vw; margin-bottom: 1.2vh; } .tv .comms .who { font-size: 1.6vh; } .tv .comms .who b { font-size: 2.4vh; }
 </style>
 </head>
 <body>
@@ -240,6 +311,27 @@ function staff() {
 }
 function setStaff(n) { try { localStorage.setItem('live-staff-' + D.date, Math.max(0, n)); } catch (e) {} render(); }
 
+// 12/23：時間帯ごとの担当（架空の人物）。状況（good/warn/bad）に合わせてひとこと
+const CREW = [
+  {from: 0,   code: 'CALLSIGN: DAWN',  name: '朝番・タナカ', lines: {
+    good: ['出だし順調。この調子で取りかかろう', '朝のうちに貯金を作っておこう'],
+    warn: ['朝から少し重い。段取りを先に固めよう', '最初の1時間が勝負だ'],
+    bad:  ['量が多い。応援の手配を早めに考えよう', '今のうちに手を打てば間に合う'], done: ['朝のうちに片付いた。見事だ']}},
+  {from: 11*60, code: 'CALLSIGN: NOON', name: '昼番・サトウ', lines: {
+    good: ['折り返しも順調。昼休みはしっかり取ろう', 'ペース良好。このまま流していこう'],
+    warn: ['午後の巻き返しが要る。梱包とピックの手を合わせよう', 'ここで詰めれば締めに余裕が出る'],
+    bad:  ['遅れが出ている。手の空いた人はピックへ', '残りを数えて、持ち場を寄せよう'], done: ['昼で全部終わった。上出来だ']}},
+  {from: 15*60, code: 'CALLSIGN: DUSK', name: '夕番・タナカ', lines: {
+    good: ['最終集荷まで余裕あり。最後まで丁寧に', 'ラストスパート。ミスなく締めよう'],
+    warn: ['締めが近い。送り状の貼り忘れに注意', 'あと一息。最後の山を越えよう'],
+    bad:  ['集荷に間に合わない恐れ。持ち込みの準備を', '全員でラストに集中しよう'], done: ['今日の作戦、完了。おつかれさまでした']}},
+];
+function crewSay(kind, nowM, done) {
+  const c = [...CREW].reverse().find(x => nowM >= x.from) || CREW[0];
+  const arr = done ? c.lines.done : (c.lines[kind] || c.lines.good);
+  const say = arr[Math.floor(nowM / 20) % arr.length];
+  return `<div class="comms"><div class="who">${c.code}<b>${c.name}</b></div><div class="say">${say}</div><div class="sig">◉ LIVE ${hhmm(nowM)}</div></div>`;
+}
 function render() {
   if (!D) return;
   const c = D.counts, now = new Date(), nowM = now.getHours() * 60 + now.getMinutes();
@@ -268,15 +360,15 @@ function render() {
 
   const tile = (k, v, d, color, cls) => `<div class="tile ${cls || ''}"><div class="k">${color ? `<span class="sw" style="background:var(${color})"></span>` : ''}${k}</div>
     <div class="v">${v}</div><div class="d">${d}</div>${color ? `<div class="bar"><i style="width:${pct(typeof v === 'number' ? v : 0)}%;background:var(${color})"></i></div>` : ''}</div>`;
-  const st = (k, v, color) => `<div class="tile step6"><div class="k">${color ? `<span class="sw" style="background:var(${color})"></span>` : ''}${k}</div>
+  const st = (no, k, v, color) => `<div class="tile step6"><div class="k"><span class="no">${no}</span>${color ? `<span class="sw" style="background:var(${color});color:var(${color})"></span>` : ''}${k}</div>
     <div class="v">${v == null ? '—' : v}</div><div class="d">${v == null ? 'まだ記録なし' : pct(v) + '%'}</div>${color ? `<div class="bar"><i style="width:${pct(v || 0)}%;background:var(${color})"></i></div>` : ''}</div>`;
-  let h = '<div class="flow">' +
-    tile('今日の出荷予定', c.target, [c.carry ? `うち前日の残り ${c.carry}件` : '', c.not_alloc ? `うち引当前 ${c.not_alloc}件` : ''].filter(Boolean).join('・') || 'ぜんぶ引当済み') +
-    st('送り状発行済', c.label, '--series-2') +
-    st('リスト印刷済', c.printed, '--series-4') +
-    st('ピック済', c.picked, '--series-1') +
-    st('梱包済', c.packed, '--series-3') +
-    st('問い番有効', c.valid, '--series-5') +
+  let h = crewSay(msg[0], nowM, rest === 0) + '<div class="flow">' +
+    tile('<span class="no">01</span>今日の出荷予定', c.target, [c.carry ? `うち前日の残り ${c.carry}件` : '', c.not_alloc ? `うち引当前 ${c.not_alloc}件` : ''].filter(Boolean).join('・') || 'ぜんぶ引当済み') +
+    st('02', '送り状発行済', c.label, '--series-2') +
+    st('03', 'リスト印刷済', c.printed, '--series-4') +
+    st('04', 'ピック済', c.picked, '--series-1') +
+    st('05', '梱包済', c.packed, '--series-3') +
+    st('06', '問い番有効', c.valid, '--series-5') +
     '</div><div class="tiles2">' +
     tile('進捗率', `${pct(done)}%`, `${doneName} ${done} / ${c.target} 件`, null, 'prog') +
     tile(`残り`, rest, `最終集荷 ${D.deadline} まで あと${Math.floor(left / 60)}時間${left % 60}分`, null, 'rest') +
