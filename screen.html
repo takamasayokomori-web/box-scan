@@ -27,7 +27,7 @@ body { background: #000; }
 <div id="msg"></div>
 <div id="tag"></div>
 <script>
-const VER = '1223s3';
+const VER = '1223s4';
 const SEND_URL = 'https://script.google.com/macros/s/AKfycbwCR6Y3rWF5pzhwpN8HlKLkKyR5QpxT4s4vXaHBv3qtbxSgwu-xFGTn8arPLuav_1nH/exec';
 // 出してよいページはこの3つだけ（受け口の SCR_PAGES と同じ。名前の出るページは入れない）
 const PAGES = {'live-tv': 'live.html?tv', 'live': 'live.html', 'blank': ''};
@@ -207,7 +207,7 @@ if (!KEY) {
       vid.setAttribute('muted', ''); vid.setAttribute('playsinline', '');
       vid.style.cssText = 'position:fixed;right:0;bottom:0;width:2px;height:2px;opacity:0.01;pointer-events:none';
       document.body.appendChild(vid);
-      vid.play().then(() => set('○（動画）')).catch(() => set('×（動画が止められた）'));
+      vid.play().then(() => set(lock ? '○＋動画' : '○（動画）')).catch(() => set('×（動画が止められた）'));
     } catch (e) { set('×（' + ((e && e.name) || 'err') + '）'); }
   };
   const get = async () => {
@@ -216,6 +216,7 @@ if (!KEY) {
       try {
         lock = await navigator.wakeLock.request('screen');
         set('○');
+        video();   // 12/23 Fire TV（02）が Wake Lock を取っていても眠ったので、動画も流し続ける
         lock.addEventListener('release', () => { lock = null; set('解除'); setTimeout(get, 2000); });
         return;
       } catch (e) { /* 断られたら動画へ */ }
