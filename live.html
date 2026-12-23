@@ -13,6 +13,8 @@
   --series-1: #257de0;  /* ピッキング済 */
   --series-2: #f47230;  /* 送り状 */
   --series-3: #00b894;  /* 梱包済 */
+  --series-4: #8e6bd6;  /* ピッキングリスト印刷 */
+  --series-5: #555c66;  /* 問い番有効 */
   --ref: #8a8a86;
   --good: #0a7d24; --good-bg: #e6f4e9; --warn: #a35d00; --warn-bg: #fdf1dc; --bad: #b42318; --bad-bg: #fdecea;
 }
@@ -21,7 +23,7 @@
     color-scheme: dark;
     --surface-0: #111111; --surface-1: #191919; --line: #2e2e2e;
     --text-primary: #efefef; --text-secondary: #9c9c9c;
-    --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --ref: #777;
+    --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --series-4: #9d80e0; --series-5: #9aa3ad; --ref: #777;
     --good: #4cc26a; --good-bg: #13301b; --warn: #e8a33b; --warn-bg: #33270f; --bad: #f07167; --bad-bg: #3a1714;
   }
 }
@@ -29,7 +31,7 @@
   color-scheme: dark;
   --surface-0: #111111; --surface-1: #191919; --line: #2e2e2e;
   --text-primary: #efefef; --text-secondary: #9c9c9c;
-  --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --ref: #777;
+  --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --series-4: #9d80e0; --series-5: #9aa3ad; --ref: #777;
   --good: #4cc26a; --good-bg: #13301b; --warn: #e8a33b; --warn-bg: #33270f; --bad: #f07167; --bad-bg: #3a1714;
 }
 * { box-sizing: border-box; }
@@ -53,6 +55,11 @@ h1 { font-size: 26px; margin: 0; }
 button { font: inherit; font-size: 14px; border: 1px solid var(--line); background: var(--surface-1); color: var(--text-primary);
   border-radius: 8px; padding: 6px 12px; cursor: pointer; }
 .tiles { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; }
+.flow { display: grid; grid-template-columns: repeat(6, 1fr); gap: 22px; }
+.flow .tile { position: relative; }
+.flow .tile + .tile::before { content: '▶'; position: absolute; left: -19px; top: 50%; transform: translateY(-50%); color: var(--text-secondary); font-size: 14px; }
+.flow .tile .v { font-size: 46px; }
+.tiles2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
 .tile { background: var(--surface-1); border-radius: 14px; padding: 14px 16px; border: 1px solid var(--line); }
 .tile .k { font-size: 15px; color: var(--text-secondary); display: flex; align-items: center; gap: 8px; }
 .tile .v { font-size: 54px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; margin-top: 4px; }
@@ -101,6 +108,8 @@ h2 { font-size: 17px; margin: 0 0 10px; }
 .tv .fresh { font-size: 3.6vh; padding: .3vh 1vw; } .tv .notes { font-size: 2.2vh; }
 .tv #app { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 1.4vh; }
 .tv .tiles { gap: 1vw; flex: 0 0 auto; }
+.tv .flow, .tv .tiles2 { gap: 1.6vw; flex: 0 0 auto; } .tv .tiles2 { margin-top: 1vh; }
+.tv .flow .tile .v { font-size: 7vh; } .tv .flow .tile + .tile::before { left: -1.4vw; font-size: 1.6vh; }
 .tv .tile { padding: 1.2vh 1vw; }
 .tv .tile .k { font-size: 2.6vh; } .tv .tile .v { font-size: 9.5vh; margin-top: 0; } .tv .tile .d { font-size: 2.2vh; }
 .tv .bar { height: 1vh; margin-top: .8vh; }
@@ -238,7 +247,8 @@ function render() {
   $('title').textContent = `今日の出荷　${dd.getMonth() + 1}/${dd.getDate()}（${W[dd.getDay()]}）`;
   freshness(now);
   // 12/16 横森さん：ピッキング済み＝梱包済み（ハンディで引いたらそのまま箱に入れる）。締めは最終集荷の 18:00
-  const done = c.picked, doneName = 'ピッキング・梱包';
+  // 12/23 横森さん：流れは 出荷予定→送り状発行→ピッキングリスト印刷→ピック→梱包→問い番有効。終わり＝梱包済（梱包の記録がまだ無い日はピック済）
+  const done = c.packed != null ? c.packed : c.picked, doneName = c.packed != null ? '梱包' : 'ピッキング・梱包';
   const rest = Math.max(c.target - done, 0);
   const endM = toMin(D.deadline), left = Math.max(endM - nowM, 0);
   const n = staff(), rate = D.rate;
@@ -258,11 +268,17 @@ function render() {
 
   const tile = (k, v, d, color, cls) => `<div class="tile ${cls || ''}"><div class="k">${color ? `<span class="sw" style="background:var(${color})"></span>` : ''}${k}</div>
     <div class="v">${v}</div><div class="d">${d}</div>${color ? `<div class="bar"><i style="width:${pct(typeof v === 'number' ? v : 0)}%;background:var(${color})"></i></div>` : ''}</div>`;
-  let h = '<div class="tiles">' +
-    tile('今日出す件数', c.target, [c.carry ? `うち前日の残り ${c.carry}件` : '', c.not_alloc ? `うち引当前 ${c.not_alloc}件` : ''].filter(Boolean).join('・') || 'ぜんぶ引当済み') +
-    tile('送り状発行済', c.label, `${pct(c.label)}%`, '--series-2') +
-    tile('ピッキング・梱包済', c.picked, `${pct(c.picked)}%`, '--series-1') +
-    tile('進捗率', `${pct(done)}%`, `${done} / ${c.target} 件`, null, 'prog') +
+  const st = (k, v, color) => `<div class="tile step6"><div class="k">${color ? `<span class="sw" style="background:var(${color})"></span>` : ''}${k}</div>
+    <div class="v">${v == null ? '—' : v}</div><div class="d">${v == null ? 'まだ記録なし' : pct(v) + '%'}</div>${color ? `<div class="bar"><i style="width:${pct(v || 0)}%;background:var(${color})"></i></div>` : ''}</div>`;
+  let h = '<div class="flow">' +
+    tile('今日の出荷予定', c.target, [c.carry ? `うち前日の残り ${c.carry}件` : '', c.not_alloc ? `うち引当前 ${c.not_alloc}件` : ''].filter(Boolean).join('・') || 'ぜんぶ引当済み') +
+    st('送り状発行済', c.label, '--series-2') +
+    st('リスト印刷済', c.printed, '--series-4') +
+    st('ピック済', c.picked, '--series-1') +
+    st('梱包済', c.packed, '--series-3') +
+    st('問い番有効', c.valid, '--series-5') +
+    '</div><div class="tiles2">' +
+    tile('進捗率', `${pct(done)}%`, `${doneName} ${done} / ${c.target} 件`, null, 'prog') +
     tile(`残り`, rest, `最終集荷 ${D.deadline} まで あと${Math.floor(left / 60)}時間${left % 60}分`, null, 'rest') +
     '</div>';
   h += `<div class="pace"><div class="card"><div class="msg ${msg[0]}"><span>${msg[1]}</span><div>${msg[2]}<small>${msg[3]}</small></div></div>
