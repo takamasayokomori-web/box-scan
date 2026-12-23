@@ -387,7 +387,8 @@ function render() {
     <div class="v">${v}</div><div class="d">${d}</div>${color ? `<div class="bar"><i style="width:${pct(typeof v === 'number' ? v : 0)}%;background:var(${color})"></i></div>` : ''}</div>`;
   const st = (no, k, v, color) => `<div class="tile step6"><div class="k"><span class="no">${no}</span>${color ? `<span class="sw" style="background:var(${color});color:var(${color})"></span>` : ''}${k}</div>
     <div class="v">${v == null ? '—' : v}</div><div class="d">${v == null ? 'まだ記録なし' : pct(v) + '%'}</div>${color ? `<div class="bar"><i style="width:${pct(v || 0)}%;background:var(${color})"></i></div>` : ''}</div>`;
-  let h = crewSay(msg[0], nowM, rest === 0) + '<div class="flow">' +
+  // 12/23 横森さん「人物はダサいからとりあえずローンチしなくていい」：担当のひとこと（crewSay）は出さない。戻すときは先頭に crewSay(msg[0], nowM, rest === 0) + を足す
+  let h = '<div class="flow">' +
     tile('<span class="no">01</span>今日の出荷予定', c.target, [c.carry ? `うち前日の残り ${c.carry}件` : '', c.not_alloc ? `うち引当前 ${c.not_alloc}件` : ''].filter(Boolean).join('・') || 'ぜんぶ引当済み') +
     st('02', '送り状発行済', c.label, '--series-2') +
     st('03', 'リスト印刷済', c.printed, '--series-4') +
