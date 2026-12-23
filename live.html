@@ -202,6 +202,16 @@ h2::before { content: '▌'; color: var(--hud2); margin-right: 6px; }
 .comms .ava::after { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(0deg, rgba(0,0,0,.18) 0 1px, transparent 1px 3px); }
 .comms .ava svg { width: 100%; height: 100%; display: block; }
 .tv .comms .ava { width: 7.5vh; height: 7.5vh; }
+
+/* 12/23 横森さん：現場モニターで下が空いていたので、tv では3段が画面の高さいっぱいに広がるように */
+.tv #app > .flow { flex: 1.15 1 0; min-height: 0; }
+.tv #app > .tiles2 { flex: 1 1 0; min-height: 0; margin-top: 0; }
+.tv #app > .pace { flex: 1.25 1 0; min-height: 0; }
+.tv .flow .tile, .tv .tiles2 .tile, .tv .pace > .card { display: flex; flex-direction: column; justify-content: center; }
+.tv .flow .tile .v { font-size: 10vh; } .tv .flow .tile .k { font-size: 2.5vh; } .tv .flow .tile .d { font-size: 2.3vh; }
+.tv .tiles2 .tile .v { font-size: 13vh; } .tv .tiles2 .tile .k { font-size: 3vh; } .tv .tiles2 .tile .d { font-size: 2.4vh; }
+.tv .msg { font-size: 4.8vh; } .tv .nums b { font-size: 5.6vh; } .tv .nums div { font-size: 2.2vh; }
+.tv .handycard table { font-size: 2.8vh; }
 </style>
 </head>
 <body>
@@ -235,7 +245,7 @@ function getKey() { try { return localStorage.getItem('box-key') || MEMKEY; } ca
 })();
 const $ = id => document.getElementById(id);
 // 12/23：画面を開いたままのモニターも新しい版に替わるよう、5分ごとに自分の版を確かめて違えば読み直す
-const VER = '20261223d';
+const VER = '20261223e';
 setInterval(async () => {
   try {
     const t = await (await fetch(location.pathname + '?ver=' + Date.now(), {cache: 'no-store'})).text();
@@ -405,7 +415,7 @@ function render() {
   const known = stages.filter(x => x != null);
   const overall = known.length && c.target ? Math.round(known.reduce((a, x) => a + Math.min(x, c.target) / c.target * 100, 0) / known.length) : 0;
   let h = '<div class="flow">' +
-    tile('<span class="no">01</span>今日の出荷予定', c.target, [c.carry ? `うち前日の残り ${c.carry}件` : '', c.not_alloc ? `うち引当前 ${c.not_alloc}件` : ''].filter(Boolean).join('・') || 'ぜんぶ引当済み') +
+    tile('<span class="no">01</span>今日の出荷予定', c.target, [c.carry ? `うち前日の残り ${c.carry}件` : '', c.not_alloc ? `うち引当前 ${c.not_alloc}件` : ''].filter(Boolean).join('<br>') || 'ぜんぶ引当済み') +
     st('02', '送り状発行済', c.label, '--series-2') +
     st('03', 'リスト印刷済', c.printed, '--series-4') +
     st('04', 'ピック済', c.picked, '--series-1') +
@@ -420,7 +430,7 @@ function render() {
       <div>全体の時速（${D.team_basis || D.rate_basis}）<b>${team ? Math.round(team) : '-'}件</b>1時間に終わる件数</div>
       <div>必要な時速（全体）<b>${needTeam != null ? Math.ceil(needTeam) : '-'}件</b>${D.deadline}までに</div>
       <div>終わる見込み<b>${finM ? hhmm(finM) : '-'}</b>今のペースのまま</div>
-      <div>ハンディ（直近30分）<b>${n}台</b><span class="step"><button type="button" onclick="setStaff(staff()-1)" aria-label="1台減らす">−</button><button type="button" onclick="setStaff(staff()+1)" aria-label="1台増やす">＋</button></span>1台あたり 時速${D.rate_work != null ? D.rate_work : (rate ? rate.toFixed(1) : '-')}件</div>
+      <div>ハンディ（直近30分）<b>${n}台</b><span class="step"><button type="button" onclick="setStaff(staff()-1)" aria-label="1台減らす">−</button><button type="button" onclick="setStaff(staff()+1)" aria-label="1台増やす">＋</button></span>${n > 0 ? `1台あたり 時速${D.rate_work != null ? D.rate_work : (rate ? rate.toFixed(1) : '-')}件` : 'いまピッキング中のハンディなし'}</div>
     </div></div>
     <div class="card handycard"><h2>ハンディごと（今日・ピッキング＝梱包）</h2>${handyTable()}<div class="hnote">※ハンディが個人と紐づいていません。人ごとの数字ではありません</div></div></div>`;
   // 12/17 横森さん「グラフいらねえんじゃねえかな」：時間ごとの進み具合（グラフ・表）は出さない
