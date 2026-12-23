@@ -41,7 +41,7 @@ table{width:100%;border-collapse:collapse;font-size:14px;margin-top:8px} td,th{b
 // Haco-Logi 入庫（試作 1223b）。12/23 横森さん「誰でもできるよう、何をしてください・これはありますか・有り無し、で脳死でもできるように」
 // 発注の一覧は nyuka_sync.py が NetSuite から作る nyuka.enc（Haco-Logi と同じ合言葉で暗号化）。
 // 試作なので結果はこの端末にだけ残す（エアロジ・NetSuite には入れない）。
-const VER = '1223b';
+const VER = '1223c';
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 (function () { const h = location.hash; const qk = new URLSearchParams(location.search).get('k');
@@ -72,7 +72,7 @@ let S;
 function reset() { S = {boxes: 0, packed: null, slip: null, mixed: null, jan: '', item: null, vendor: '', cands: [], kind: '', count: 0, broken: 0, shelf: '', photos: []}; }
 
 // ---- 画面の部品 ----
-function screen(stepNo, html) { $('app').innerHTML = '<div class="step">' + esc(stepNo) + '</div><div class="q">' + html + '</div>' + unk(); bindUnk(); }
+function screen(stepNo, html) { $('app').innerHTML = '<div class="step">' + esc(stepNo) + '</div><div class="q">' + html + '</div>' + (String(stepNo).startsWith('1 /') ? '' : unk()); bindUnk(); }
 function unk() { return '<button class="unk" id="unk">わからない（写真を撮って「不明」の棚へ）</button>'; }
 function bindUnk() { const u = $('unk'); if (u) u.onclick = () => toShelf('不明', 'わからないを押した'); }
 function two(q, sub, yes, no, onYes, onNo, stepNo) {
@@ -112,7 +112,11 @@ async function readJan(file) {
 // ===== 流れ =====
 function start() {
   reset();
-  ask('届いた箱の数を入れてください', '定期便で数が分からないときは、見えている箱を数えてください', '例：3', 'num', n => { S.boxes = n; q2(); }, '1 / 荷受け');
+  // 12/23 横森さん「箱の数は多いと大変」：自分で数えない。送り状の個数を写すか、荷台の写真1枚だけ
+  const pic = () => photo('荷台全体の写真を撮ってください', '届いた荷物が全部入るように（数えなくて大丈夫です）', q2, '1 / 荷受け');
+  two('送り状に個数が書いてありますか？', '「個数」「口数」の欄（例：3個口・3/3）', '書いてある', '書いてない',
+    () => ask('送り状の個数を入れてください', '数えずに、送り状の数字をそのまま', '例：12', 'num', n => { S.boxes = n; pic(); }, '1 / 荷受け'),
+    pic, '1 / 荷受け');
 }
 function q2() {
   two('梱包されていますか？', '段ボールや梱包材で包まれている', 'はい', 'いいえ',
