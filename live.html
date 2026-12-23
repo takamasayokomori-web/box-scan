@@ -182,6 +182,7 @@ h2::before { content: '▌'; color: var(--hud2); margin-right: 6px; }
 .tv .fresh { font-size: 2.2vh; }
 .tv header::before { font-size: 1.5vh; margin-bottom: .6vh; }
 #theme { display: none; }
+.flow .tile.ref { opacity: .45; }
 .tile .v .pc { font-size: .45em; margin-left: 2px; opacity: .8; }
 .flow .tile .k { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tv .flow .tile .k { font-size: 2.1vh; }
@@ -389,7 +390,8 @@ function render() {
   // 12/23 横森さん「各工程での進捗率を出したい、あとは全体」：各工程は 件数÷今日の出荷予定。全体は5工程（02〜06）の進捗率の平均
   const st = (no, k, v, color) => `<div class="tile step6"><div class="k"><span class="no">${no}</span>${color ? `<span class="sw" style="background:var(${color});color:var(${color})"></span>` : ''}${k}</div>
     <div class="v">${v == null ? '—' : pct(v) + '<small class="pc">%</small>'}</div><div class="d">${v == null ? 'まだ記録なし' : `${v} / ${c.target} 件`}</div>${color ? `<div class="bar"><i style="width:${pct(v || 0)}%;background:var(${color})"></i></div>` : ''}</div>`;
-  const stages = [c.label, c.printed, c.picked, c.packed != null ? c.packed : c.picked, c.valid];
+  // 12/23 横森さん「ヤマトの有効は現場にはそこまで関係ない」：全体は 02〜05 の4工程の平均。06 は参考で薄く出す
+  const stages = [c.label, c.printed, c.picked, c.packed != null ? c.packed : c.picked];
   const known = stages.filter(x => x != null);
   const overall = known.length && c.target ? Math.round(known.reduce((a, x) => a + Math.min(x, c.target) / c.target * 100, 0) / known.length) : 0;
   let h = '<div class="flow">' +
@@ -398,9 +400,9 @@ function render() {
     st('03', 'リスト印刷済', c.printed, '--series-4') +
     st('04', 'ピック済', c.picked, '--series-1') +
     st('05', '梱包済', c.packed, '--series-3') +
-    st('06', '問い番有効', c.valid, '--series-5') +
+    st('参考', '問い番有効', c.valid, '--series-5').replace('tile step6', 'tile step6 ref') +
     '</div><div class="tiles2">' +
-    tile('全体の進捗率', `${overall}%`, `5工程（送り状〜問い番有効）の平均${c.packed == null ? '・梱包はピック済で数えています' : ''}`, null, 'prog') +
+    tile('全体の進捗率', `${overall}%`, `4工程（送り状〜梱包）の平均${c.packed == null ? '・梱包はピック済で数えています' : ''}`, null, 'prog') +
     tile(`残り（${doneName}）`, rest, `最終集荷 ${D.deadline} まで あと${Math.floor(left / 60)}時間${left % 60}分`, null, 'rest') +
     '</div>';
   h += `<div class="pace"><div class="card"><div class="msg ${msg[0]}"><span>${msg[1]}</span><div>${msg[2]}<small>${msg[3]}</small></div></div>
