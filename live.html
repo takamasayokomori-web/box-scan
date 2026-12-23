@@ -233,6 +233,15 @@ function getKey() { try { return localStorage.getItem('box-key') || MEMKEY; } ca
   if (saved) { qs.delete('k'); [...qs.keys()].filter(x => /^k[-:~.]/.test(x)).forEach(x => qs.delete(x)); const q = qs.toString().replace(/=(&|$)/g, '$1'); history.replaceState(null, '', location.pathname + (q ? '?' + q : '')); }
 })();
 const $ = id => document.getElementById(id);
+// 12/23：画面を開いたままのモニターも新しい版に替わるよう、5分ごとに自分の版を確かめて違えば読み直す
+const VER = '20261223c';
+setInterval(async () => {
+  try {
+    const t = await (await fetch(location.pathname + '?ver=' + Date.now(), {cache: 'no-store'})).text();
+    const m = t.match(/const VER = '([^']+)'/);
+    if (m && m[1] !== VER) location.reload();
+  } catch (e) {}
+}, 5 * 60 * 1000);
 const TV = new URLSearchParams(location.search).has('tv');
 if (TV) document.querySelector('.viz-root').classList.add('tv');
 // 12/17 端末に保存できない（読むだけで例外になる）Silk でも止まらないように、localStorage はすべて try の中で
