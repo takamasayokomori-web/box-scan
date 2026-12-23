@@ -25,7 +25,7 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
 <div id="msg"></div>
 <div id="tag"></div>
 <script>
-const VER = '1217s2';
+const VER = '1223s1';
 const SEND_URL = 'https://script.google.com/macros/s/AKfycbwCR6Y3rWF5pzhwpN8HlKLkKyR5QpxT4s4vXaHBv3qtbxSgwu-xFGTn8arPLuav_1nH/exec';
 // 出してよいページはこの3つだけ（受け口の SCR_PAGES と同じ。名前の出るページは入れない）
 const PAGES = {'live-tv': 'live.html?tv', 'live': 'live.html', 'blank': ''};
@@ -168,6 +168,19 @@ if (!KEY) {
   setInterval(() => setFrame(CUR), FRAME_REFRESH_MS);   // Silk のメモリの溜まり対策：6時間ごとに中のページを読み直す
   setInterval(tag, 30000);
 }
+</script>
+
+<script>
+// 12/23：Fire TV の Silk でアドレスバーを消す。リモコンの決定ボタン（またはクリック）で全画面にする（ブラウザの決まりで、押さないと全画面にできない）
+(() => {
+  const go = () => {
+    const el = document.documentElement;
+    if (document.fullscreenElement || document.webkitFullscreenElement) return;
+    try { (el.requestFullscreen || el.webkitRequestFullscreen || (() => {})).call(el); } catch (e) {}
+  };
+  addEventListener('keydown', e => { if (['Enter', ' ', 'Select', 'MediaPlayPause'].includes(e.key) || e.keyCode === 13 || e.keyCode === 23) go(); });
+  addEventListener('click', go);
+})();
 </script>
 </body>
 </html>

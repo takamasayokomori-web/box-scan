@@ -255,7 +255,7 @@ function getKey() { try { return localStorage.getItem('box-key') || MEMKEY; } ca
 })();
 const $ = id => document.getElementById(id);
 // 12/23：画面を開いたままのモニターも新しい版に替わるよう、5分ごとに自分の版を確かめて違えば読み直す
-const VER = '20261223f';
+const VER = '20261223g';
 setInterval(async () => {
   try {
     const t = await (await fetch(location.pathname + '?ver=' + Date.now(), {cache: 'no-store'})).text();
@@ -558,6 +558,19 @@ function histTable() {
 load(); setInterval(load, 20000);          // データは20秒ごとに見に行く（受け口の中身は1〜2分ごとに作り直される）
 setInterval(render, 30000);
 setInterval(() => { const c = $('clock'); if (c) { const d = new Date(); c.textContent = hhmm(d.getHours() * 60 + d.getMinutes()); } }, 5000);                // 残り時間・見込みは30秒ごとに計算し直す
+</script>
+
+<script>
+// 12/23：Fire TV の Silk でアドレスバーを消す。リモコンの決定ボタン（またはクリック）で全画面にする（ブラウザの決まりで、押さないと全画面にできない）
+(() => {
+  const go = () => {
+    const el = document.documentElement;
+    if (document.fullscreenElement || document.webkitFullscreenElement) return;
+    try { (el.requestFullscreen || el.webkitRequestFullscreen || (() => {})).call(el); } catch (e) {}
+  };
+  addEventListener('keydown', e => { if (['Enter', ' ', 'Select', 'MediaPlayPause'].includes(e.key) || e.keyCode === 13 || e.keyCode === 23) go(); });
+  addEventListener('click', go);
+})();
 </script>
 </body>
 </html>
