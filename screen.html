@@ -25,7 +25,7 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
 <div id="msg"></div>
 <div id="tag"></div>
 <script>
-const VER = '1223s1';
+const VER = '1223s2';
 const SEND_URL = 'https://script.google.com/macros/s/AKfycbwCR6Y3rWF5pzhwpN8HlKLkKyR5QpxT4s4vXaHBv3qtbxSgwu-xFGTn8arPLuav_1nH/exec';
 // 出してよいページはこの3つだけ（受け口の SCR_PAGES と同じ。名前の出るページは入れない）
 const PAGES = {'live-tv': 'live.html?tv', 'live': 'live.html', 'blank': ''};
@@ -112,6 +112,7 @@ function tag() {
   const t = $('tag');
   let s = (SCREEN || '画面名なし') + '・最終の知らせ ' + (LAST_OK ? hm(LAST_OK) : '—');
   if (STATE) s += '（' + STATE + '）';
+  s += '・スリープ止め ' + (window.WAKE || '—');
   t.textContent = s;
   t.className = STATE ? 'ng' : '';
 }
@@ -180,6 +181,51 @@ if (!KEY) {
   };
   addEventListener('keydown', e => { if (['Enter', ' ', 'Select', 'MediaPlayPause'].includes(e.key) || e.keyCode === 13 || e.keyCode === 23) go(); });
   addEventListener('click', go);
+})();
+</script>
+
+<script>
+// 12/23：Fire TV がスクリーンセーバー「なし」でも休み、PC モニターが待機（赤ランプ）になっていた。
+// 表示中は Wake Lock で画面を起こしておく。使えない・断られたときは、音なしの小さな動画を流し続けて
+// 「再生中」とみなさせる（Fire TV は動画の再生中は休まない）。状態は右下の札に「スリープ止め」で出る。
+(() => {
+  let lock = null, vid = null;
+  const set = (s) => { window.WAKE = s; try { tag(); } catch (e) {} };
+  const video = () => {
+    if (vid) { vid.play().catch(() => {}); return; }
+    try {
+      const c = document.createElement('canvas'); c.width = 2; c.height = 2;
+      const g = c.getContext('2d');
+      const st = c.captureStream ? c.captureStream(1) : null;
+      if (!st) { set('×（使えない）'); return; }
+      let n = 0;
+      setInterval(() => { g.fillStyle = (n++ % 2) ? '#000' : '#010101'; g.fillRect(0, 0, 2, 2); }, 1000);
+      vid = document.createElement('video');
+      vid.muted = true; vid.playsInline = true; vid.loop = true; vid.srcObject = st;
+      vid.setAttribute('muted', ''); vid.setAttribute('playsinline', '');
+      vid.style.cssText = 'position:fixed;right:0;bottom:0;width:2px;height:2px;opacity:0.01;pointer-events:none';
+      document.body.appendChild(vid);
+      vid.play().then(() => set('○（動画）')).catch(() => set('×（動画が止められた）'));
+    } catch (e) { set('×（' + ((e && e.name) || 'err') + '）'); }
+  };
+  const get = async () => {
+    if (document.visibilityState !== 'visible') return;
+    if ('wakeLock' in navigator) {
+      try {
+        lock = await navigator.wakeLock.request('screen');
+        set('○');
+        lock.addEventListener('release', () => { lock = null; set('解除'); setTimeout(get, 2000); });
+        return;
+      } catch (e) { /* 断られたら動画へ */ }
+    }
+    video();
+  };
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !lock) get(); });
+  // ボタンを押したときにもう一度（ブラウザによっては操作のあとでないと許されない）
+  addEventListener('keydown', () => { if (!lock) get(); });
+  addEventListener('click', () => { if (!lock) get(); });
+  setInterval(() => { if (!lock) get(); }, 60000);
+  get();
 })();
 </script>
 </body>
