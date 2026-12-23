@@ -41,7 +41,7 @@ table{width:100%;border-collapse:collapse;font-size:14px;margin-top:8px} td,th{b
 // Haco-Logi 入庫（試作 1223b）。12/23 横森さん「誰でもできるよう、何をしてください・これはありますか・有り無し、で脳死でもできるように」
 // 発注の一覧は nyuka_sync.py が NetSuite から作る nyuka.enc（Haco-Logi と同じ合言葉で暗号化）。
 // 試作なので結果はこの端末にだけ残す（エアロジ・NetSuite には入れない）。
-const VER = '1223e';
+const VER = '1223g';
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 (function () { const h = location.hash; const qk = new URLSearchParams(location.search).get('k');
@@ -112,7 +112,15 @@ async function readJan(file) {
 // ===== 流れ =====
 function start() {
   // 12/23 横森さん「外箱のチェック系はいらない」：送り状・個数・荷台の写真は聞かない。梱包を開けるところから
-  reset(); q2();
+  reset();
+  // 12/23 横森さん「口数のカウントはやったほうがいい」：口数だけ1画面。多くて数えられないときは写真で代わりにする
+  screen('0 / 口数', '<h2>届いた荷物の口数を入れてください</h2><p>送り状に「3個口」などとあればその数字。無ければ数えてください</p>' + '<input class="inp" id="v" inputmode="numeric" placeholder="例：3" autocomplete="off"><div class="btns"><button class="yes" id="ok">次へ</button><button class="no" id="many">パレット・多くて数えられない</button></div>');
+  const v = $('v'); v.focus();
+  const go = () => { const n = +v.value.trim(); if (!(n > 0)) { v.focus(); return; } S.boxes = n; q2(); };
+  $('ok').onclick = go; v.onkeydown = e => { if (e.key === 'Enter') go(); };
+  // 12/23 横森さん「チャーターでパレットできたら多すぎてやれないときもある」→ 口数は数えず、パレットの枚数と写真だけ
+  $('many').onclick = () => ask('パレットの枚数を入れてください', 'パレットでなければ 0', '例：2', 'num', p => { S.pallets = p; S.boxes = null;
+    photo('荷台全体の写真を撮ってください', '荷物が全部入るように（口数は数えなくて大丈夫です）', q2, '0 / 口数'); }, '0 / 口数');
 }
 function q2() {
   two('梱包されていますか？', '段ボールや梱包材で包まれている', 'はい', 'いいえ',
