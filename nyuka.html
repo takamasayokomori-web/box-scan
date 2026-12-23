@@ -41,7 +41,7 @@ table{width:100%;border-collapse:collapse;font-size:14px;margin-top:8px} td,th{b
 // Haco-Logi 入庫（試作 1223b）。12/23 横森さん「誰でもできるよう、何をしてください・これはありますか・有り無し、で脳死でもできるように」
 // 発注の一覧は nyuka_sync.py が NetSuite から作る nyuka.enc（Haco-Logi と同じ合言葉で暗号化）。
 // 試作なので結果はこの端末にだけ残す（エアロジ・NetSuite には入れない）。
-const VER = '1223h';
+const VER = '1223i';
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 (function () { const h = location.hash; const qk = new URLSearchParams(location.search).get('k');
@@ -111,41 +111,27 @@ async function readJan(file) {
 
 // ===== 流れ =====
 function start() {
-  // 12/23 横森さん「外箱のチェック系はいらない」：送り状・個数・荷台の写真は聞かない。梱包を開けるところから
+  // 12/23 横森さん「分岐多すぎる」→ 約5問に絞った（1223i）。口数は数えず、書いてある数字を写すだけ（写真は隠れるので使わない）。
+  // 箱が足りないときは、棚入れの数が発注より少なくなるので、そこで分かる
   reset();
-  // 12/23 横森さん「口数のカウントはやったほうがいい」：口数だけ1画面。多くて数えられないときは写真で代わりにする
-  screen('0 / 口数', '<h2>届いた荷物の口数を入れてください</h2><p>送り状に「3個口」などとあればその数字。無ければ数えてください</p>' + '<input class="inp" id="v" inputmode="numeric" placeholder="例：3" autocomplete="off"><div class="btns"><button class="yes" id="ok">次へ</button><button class="no" id="many">多くて数えられない</button></div>');
+  screen('1 / 口数', '<h2>送り状か受領書に書いてある個数を入れてください</h2><p>数えなくて大丈夫です。書いてある数字をそのまま</p>' + '<input class="inp" id="v" inputmode="numeric" placeholder="例：3" autocomplete="off"><div class="btns"><button class="yes" id="ok">次へ</button><button class="no" id="skip">書いてない</button></div>');
   const v = $('v'); v.focus();
   const go = () => { const n = +v.value.trim(); if (!(n > 0)) { v.focus(); return; } S.boxes = n; q2(); };
   $('ok').onclick = go; v.onkeydown = e => { if (e.key === 'Enter') go(); };
-  // 12/23 横森さん「チャーターでパレットできたら多すぎてやれないときもある」→ 口数は数えず、パレットの枚数と写真だけ
-  $('many').onclick = () => {
-    // 12/23 横森さん「多くて数えられないが、パレットではないパターンもある」→ パレットかどうかを聞き、どちらも写真で終わり
-    const pic = () => photo('荷台全体の写真を撮ってください', '荷物が全部入るように（口数は数えなくて大丈夫です）', q2, '0 / 口数');
-    S.boxes = null;
-    two('パレットで来ましたか？', '', 'はい', 'いいえ',
-      () => ask('パレットの枚数を入れてください', '', '例：2', 'num', p => { S.pallets = p; pic(); }, '0 / 口数'),
-      () => { S.pallets = 0; pic(); }, '0 / 口数');
-  };
+  $('skip').onclick = () => { S.boxes = null; q2(); };
 }
 function q2() {
-  two('梱包されていますか？', '段ボールや梱包材で包まれている', 'はい', 'いいえ',
-    () => tell('開けて、中の紙と商品を出してください', '<p>外の箱は捨てずに横に置いておいてください</p>', 'できた', q3, '1 / 開ける'),
-    q3, '1 / 梱包');
+  // 梱包の有無は聞かない。梱包が無ければそのまま「できた」
+  tell('中の紙と商品を出してください', '<p>梱包されていれば開けてください。外の箱は捨てずに横に置いておいてください</p>', 'できた', q3, '2 / 出す');
 }
 function q3() {
   two('納品書はありますか？', '「納品書」「納品明細」と書いた紙', 'ある', 'ない',
-    () => photo('納品書を撮ってください', '紙全体が入るように', () => { S.slip = true; q4(); }, '3 / 納品書'),
-    () => { S.slip = false; q4(); }, '3 / 納品書');
-}
-function q4() {
-  two('中の商品は1種類だけですか？', '', '1種類', '何種類もある',
-    () => { S.mixed = false; q5(); },
-    () => { S.mixed = true; tell('商品ごとに分けて並べてください', '<p>このあと1種類ずつ進めます</p>', '並べた', q5, '4 / 分ける'); }, '4 / 種類');
+    () => photo('納品書を撮ってください', '紙全体が入るように', () => { S.slip = true; q5(); }, '3 / 納品書'),
+    () => { S.slip = false; q5(); }, '3 / 納品書');
 }
 function q5() {
   S.jan = ''; S.item = null; S.vendor = ''; S.cands = []; S.kind = ''; S.count = 0; S.broken = 0; S.shelf = '';
-  screen('5 / 商品', '<h2>商品のバーコードを読んでください</h2><p>ハンディで読むか、写真で読みます</p><input class="inp" id="v" inputmode="numeric" placeholder="ここにバーコードが入ります" autocomplete="off"><div class="btns"><button class="yes" id="ph">写真で読む</button><button class="no" id="nob">バーコードがない</button></div><input type="file" accept="image/*" capture="environment" id="f" hidden><p class="note" id="msg"></p>');
+  screen('4 / 商品', '<h2>商品のバーコードを読んでください</h2><p>ハンディで読むか、写真で読みます</p><input class="inp" id="v" inputmode="numeric" placeholder="ここにバーコードが入ります" autocomplete="off"><div class="btns"><button class="yes" id="ph">写真で読む</button><button class="no" id="nob">バーコードがない</button></div><input type="file" accept="image/*" capture="environment" id="f" hidden><p class="note" id="msg"></p>');
   const v = $('v'); v.focus();
   v.onkeydown = e => { if (e.key === 'Enter' && v.value.trim()) gotJan(v.value.trim()); };
   $('ph').onclick = () => $('f').click();
@@ -161,23 +147,23 @@ function noBarcode() {
       if (!hit.length) return toShelf('不明', '名前で探しても発注に無い：' + s);
       const items = [...new Map(hit.map(l => [l.it, l])).values()].slice(0, 6);
       pickItem(items);
-    }, '5 / 商品を探す');
-  }, '5 / バーコードなし');
+    }, '4 / 商品を探す');
+  }, '4 / バーコードなし');
 }
 function pickItem(items) {
   if (items.length === 1) return confirmItem(items[0]);
-  screen('5 / 商品を選ぶ', '<h2>どの商品ですか？</h2>' + items.map((l, i) => '<button class="cand" style="width:100%;text-align:left" data-i="' + i + '"><b>' + esc(l.nm) + '</b><br><span class="note">' + esc(l.mk) + '・品番 ' + esc(l.it) + '</span></button>').join(''));
+  screen('4 / 商品を選ぶ', '<h2>どの商品ですか？</h2>' + items.map((l, i) => '<button class="cand" style="width:100%;text-align:left" data-i="' + i + '"><b>' + esc(l.nm) + '</b><br><span class="note">' + esc(l.mk) + '・品番 ' + esc(l.it) + '</span></button>').join(''));
   document.querySelectorAll('[data-i]').forEach(b => b.onclick = () => confirmItem(items[+b.dataset.i]));
 }
 function confirmItem(l) {
   two('この商品ですか？', '<b>' + esc(l.nm) + '</b><br>' + esc(l.mk) + '・品番 ' + esc(l.it), 'はい', '違う',
-    () => tell('出てきた品番シールを貼ってください', '<div class="shelf">' + esc(l.it) + '</div><p class="note">試作：シールの印刷はまだです</p>', '貼った', () => gotItem(l.jan || '', l.it), '5 / シール'),
-    noBarcode, '5 / 確認');
+    () => tell('出てきた品番シールを貼ってください', '<div class="shelf">' + esc(l.it) + '</div><p class="note">試作：シールの印刷はまだです</p>', '貼った', () => gotItem(l.jan || '', l.it), '4 / シール'),
+    noBarcode, '4 / 確認');
 }
 function gotJan(jan) {
   const hit = LINES.filter(l => l.jan === jan);
   if (!hit.length) {
-    return tell('この商品の発注が見つかりません', '<div class="warn">バーコード ' + esc(jan) + '<br>開いている発注にありません（未登録か、発注が無い商品）</div>', '「不明」の棚へ', () => toShelf('不明', '発注なし JAN ' + jan), '6 / 確認');
+    return tell('この商品の発注が見つかりません', '<div class="warn">バーコード ' + esc(jan) + '<br>開いている発注にありません（未登録か、発注が無い商品）</div>', '「不明」の棚へ', () => toShelf('不明', '発注なし JAN ' + jan), '4 / 確認');
   }
   gotItem(jan, hit[0].it);
 }
@@ -188,7 +174,7 @@ function gotItem(jan, it) {
   const vens = [...new Map(hit.map(l => [l.vc, l.vn])).entries()];
   if (vens.length > 1) {
     // 仕入先が2社以上 → 差出人を聞く（読むだけ）
-    screen('6 / 仕入先', '<h2>送ってきた会社はどれですか？</h2><p>納品書か送り状の会社名を見てください</p>' +
+    screen('4 / 仕入先', '<h2>送ってきた会社はどれですか？</h2><p>納品書か送り状の会社名を見てください</p>' +
       vens.map(([c, n], i) => '<button class="cand" style="width:100%;text-align:left" data-v="' + esc(c) + '"><b>' + esc(n) + '</b></button>').join('') +
       '<button class="cand" style="width:100%" data-v="">分からない（いちばん古い発注に当てる）</button>');
     document.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { S.vendor = b.dataset.v; S.cands = hit.filter(l => !S.vendor || l.vc === S.vendor); q7(); });
@@ -201,28 +187,29 @@ function q7() {
   two('ケースですか、バラですか？', '<b>' + esc(it.nm) + '</b>', 'ケース', 'バラ',
     () => {
       S.kind = 'case';
-      if (PACK[jan]) return ask('箱の数を入れてください', '1箱 ' + PACK[jan] + ' 個（覚えている数）', '例：10', 'num', n => { S.count = n * PACK[jan]; q8(); }, '7 / 数える');
+      if (PACK[jan]) return ask('箱の数を入れてください', '1箱 ' + PACK[jan] + ' 個（覚えている数）', '例：10', 'num', n => { S.count = n * PACK[jan]; q8(); }, '5 / 数える');
       ask('1箱だけ開けて、中の数を入れてください', '次からは開けなくて大丈夫です', '例：24', 'num', p => {
         savePack(jan, p);
-        ask('箱の数を入れてください', '1箱 ' + p + ' 個', '例：10', 'num', n => { S.count = n * p; q8(); }, '7 / 数える');
-      }, '7 / 入数');
+        ask('箱の数を入れてください', '1箱 ' + p + ' 個', '例：10', 'num', n => { S.count = n * p; q8(); }, '5 / 数える');
+      }, '5 / 入数');
     },
     () => {
       S.kind = 'bara'; S.count = 0;
-      screen('7 / 数える', '<h2>1個ずつ全部読んでください</h2><p>読んだ数：<b id="c" style="font-size:28px">0</b> 個</p><input class="inp" id="v" inputmode="numeric" placeholder="ここにバーコードが入ります" autocomplete="off"><div class="btns"><button class="yes" id="plus">＋1（読めないとき）</button><button class="no" id="end">終わった</button></div>');
+      screen('5 / 数える', '<h2>1個ずつ全部読んでください</h2><p>読んだ数：<b id="c" style="font-size:28px">0</b> 個</p><input class="inp" id="v" inputmode="numeric" placeholder="ここにバーコードが入ります" autocomplete="off"><div class="btns"><button class="yes" id="plus">＋1（読めないとき）</button><button class="no" id="end">終わった</button></div>');
       const v = $('v'); v.focus(); const up = () => { $('c').textContent = S.count; };
       v.onkeydown = e => { if (e.key === 'Enter') { const s = v.value.trim(); v.value = ''; if (s && S.jan && s !== S.jan) { alert('違う商品です。分けて置いてください'); return; } S.count++; up(); } };
       $('plus').onclick = () => { S.count++; up(); v.focus(); };
       $('end').onclick = () => { if (!S.count) return; q8(); };
-    }, '7 / 数え方');
+    }, '5 / 数え方');
 }
 function q8() {
-  two('壊れているものはありますか？', '', 'ない', 'ある',
-    () => { S.broken = 0; q9(); },
-    () => ask('壊れた数を入れてください', '', '例：1', 'num', n => {
-      S.broken = Math.min(n, S.count);
-      photo('壊れたところを撮ってください', '', () => tell('壊れたものは「破損」の棚に置いてください', '<div class="shelf">破損</div>', '置いた', q9, '8 / 破損'), '8 / 破損');
-    }, '8 / 破損'), '8 / 破損');
+  // 壊れは質問にしない。数えた数を見せて、壊れがあるときだけボタンを押す
+  screen('5 / 数えた', '<h2>' + S.count + ' 個 数えました</h2><p>' + esc(S.item.nm) + '</p><div class="btns"><button class="yes" id="y">棚へ進む</button><button class="no" id="n">壊れがある</button></div>');
+  $('y').onclick = () => { S.broken = 0; q9(); };
+  $('n').onclick = () => ask('壊れた数を入れてください', '', '例：1', 'num', n => {
+    S.broken = Math.min(n, S.count);
+    photo('壊れたところを撮ってください', '', () => tell('壊れたものは「破損」の棚に置いてください', '<div class="shelf">破損</div>', '置いた', q9, '5 / 破損'), '5 / 破損');
+  }, '5 / 破損');
 }
 // 古い順に当てる（現場には見せない・結果だけ記録）
 function allocate(n) {
@@ -232,7 +219,7 @@ function allocate(n) {
 }
 function q9() {
   const good = S.count - S.broken;
-  ask('棚のバーコードを読んでください', '良品 ' + good + ' 個を入れる棚（試作：棚の指定はまだ。入れた棚を読んでください）', '例：1A0101', 'text', sh => { S.shelf = sh; finishItem(good); }, '9 / 棚入れ');
+  ask('棚のバーコードを読んでください', '良品 ' + good + ' 個を入れる棚（試作：棚の指定はまだ。入れた棚を読んでください）', '例：1A0101', 'text', sh => { S.shelf = sh; finishItem(good); }, '6 / 棚入れ');
 }
 function finishItem(good) {
   const {res, over} = allocate(good);
@@ -241,7 +228,7 @@ function finishItem(good) {
   saveLog(rec);
   const note = over > 0 ? '<div class="warn">発注より ' + over + ' 個多い → 事務所に「要確認」で知らせます（現場はこのままで大丈夫）</div>' : '';
   const tbl = '<table><tr><th>当てた発注（古い順）</th><th>発注日</th><th>残り</th><th>当てた数</th></tr>' + res.map(r => '<tr><td>' + esc(r.po) + '</td><td>' + esc(r.dt) + '</td><td>' + r.rest + '</td><td><b>' + r.a + '</b></td></tr>').join('') + '</table>';
-  screen('10 / 終わり', '<div class="good">記録しました（' + esc(S.item.nm) + '・' + good + ' 個・棚 ' + esc(S.shelf) + '）</div>' + note +
+  screen('7 / 終わり', '<div class="good">記録しました（' + esc(S.item.nm) + '・' + good + ' 個・棚 ' + esc(S.shelf) + '）</div>' + note +
     '<details><summary class="note">仕組みが当てた発注を見る（現場は見なくてよい）</summary>' + tbl + '</details>' +
     '<h2 style="margin-top:14px">ほかの商品はありますか？</h2><div class="btns"><button class="yes" id="y">ある</button><button class="no" id="n">ない</button></div>');
   $('y').onclick = q5; $('n').onclick = done;
