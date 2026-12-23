@@ -255,7 +255,7 @@ function getKey() { try { return localStorage.getItem('box-key') || MEMKEY; } ca
 })();
 const $ = id => document.getElementById(id);
 // 12/23：画面を開いたままのモニターも新しい版に替わるよう、5分ごとに自分の版を確かめて違えば読み直す
-const VER = '20261223g';
+const VER = '20261223h';
 setInterval(async () => {
   try {
     const t = await (await fetch(location.pathname + '?ver=' + Date.now(), {cache: 'no-store'})).text();
@@ -445,6 +445,40 @@ function render() {
     <div class="card handycard"><h2>ハンディごと（今日・ピッキング＝梱包）</h2>${handyTable()}<div class="hnote">※ハンディが個人と紐づいていません。人ごとの数字ではありません</div></div></div>`;
   // 12/17 横森さん「グラフいらねえんじゃねえかな」：時間ごとの進み具合（グラフ・表）は出さない
   $('app').innerHTML = h;
+  fitTV();
+}
+// 12/23 現場のモニター（PC 用モニター＋Fire TV）で下段の文字が折り返して切れた。
+// tv のときは、カードの中身がはみ出さなくなるまで画面全体を少しずつ縮める（縮めた分だけ入れ物を広げてから scale で戻す）。
+// 文字の大きさは画面の高さ（vh）で決めているので、入れ物を広げると中身に余裕ができる。どんな比率の画面でも切れない
+let FIT_T = 0;
+function fitTV() { if (!TV) return; cancelAnimationFrame(FIT_T); FIT_T = requestAnimationFrame(fitNow); }
+function fitOver() {
+  const app = $('app'); if (!app) return false;
+  const boxes = [...document.querySelectorAll('.tv .tile, .tv .card, .tv header')];
+  for (const c of boxes) {
+    const r = c.getBoundingClientRect(); if (!r.width) continue;
+    for (const e of c.querySelectorAll('*')) {
+      if (e.closest('svg') && e.tagName.toLowerCase() !== 'svg') continue;
+      const q = e.getBoundingClientRect(); if (!q.width || !q.height) continue;
+      if (q.top < r.top - 1 || q.bottom > r.bottom + 1 || q.right > r.right + 1 || q.left < r.left - 1) return true;
+    }
+  }
+  const root = document.querySelector('.viz-root').getBoundingClientRect();
+  return app.getBoundingClientRect().bottom > root.bottom + 1;
+}
+function fitNow() {
+  const root = document.querySelector('.viz-root');
+  document.documentElement.style.overflow = document.body.style.overflow = 'hidden';
+  let s = 1;
+  const apply = () => {
+    if (s >= 1) { root.style.width = root.style.height = root.style.transform = root.style.transformOrigin = ''; return; }
+    root.style.transformOrigin = '0 0';
+    root.style.width = (100 / s) + 'vw'; root.style.height = (100 / s) + 'vh';
+    root.style.transform = 'scale(' + s + ')';
+  };
+  apply();
+  while (s > 0.6 && fitOver()) { s = Math.round((s - 0.03) * 100) / 100; apply(); }
+  root.dataset.fit = s;
 }
 let TVH = 200;
 const pd = s => s ? new Date(String(s).replace(' ', 'T')) : null;
@@ -473,6 +507,7 @@ function freshness(now) {
   else if (SRC === 'github') notes.push(`<span class="src">${API_ERR ? '受け口が読めません' : '受け口のデータが古いままです'}（GitHub の控え・10分ごとで補っています）</span>`);
   else if (API_ERR) notes.push('<span class="src">受け口が読めません（前に読めたデータを出しています）</span>');
   $('notes').innerHTML = notes.join('');
+  fitTV();
 }
 window.addEventListener('resize', () => render());
 
