@@ -194,6 +194,11 @@ h2::before { content: '▌'; color: var(--hud2); margin-right: 6px; }
 .comms .say::before { content: '「'; color: var(--text-secondary); } .comms .say::after { content: '」'; color: var(--text-secondary); }
 .comms .sig { margin-left: auto; font: 12px Consolas, monospace; color: var(--hud2); opacity: .8; }
 .tv .comms { font-size: 3vh; padding: 1vh 1.2vw; margin-bottom: 1.2vh; } .tv .comms .who { font-size: 1.6vh; } .tv .comms .who b { font-size: 2.4vh; }
+
+.comms .ava { width: 56px; height: 56px; flex: 0 0 auto; border: 1px solid var(--hud2); background: rgba(63,208,255,.08); position: relative; overflow: hidden; }
+.comms .ava::after { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(0deg, rgba(0,0,0,.18) 0 1px, transparent 1px 3px); }
+.comms .ava svg { width: 100%; height: 100%; display: block; }
+.tv .comms .ava { width: 7.5vh; height: 7.5vh; }
 </style>
 </head>
 <body>
@@ -312,16 +317,36 @@ function staff() {
 function setStaff(n) { try { localStorage.setItem('live-staff-' + D.date, Math.max(0, n)); } catch (e) {} render(); }
 
 // 12/23：時間帯ごとの担当（架空の人物）。状況（good/warn/bad）に合わせてひとこと
+
+// 12/23 横森さん：田中君は色白でぽっちゃり、にこにこ、清潔感あり
+const FACE = {
+  tanaka: `<svg viewBox="0 0 64 64" aria-hidden="true">
+    <rect x="14" y="50" width="36" height="16" rx="8" fill="#e9f1f4"/><path d="M26 50 L32 57 L38 50" fill="none" stroke="#9fb6bf" stroke-width="2"/>
+    <ellipse cx="32" cy="32" rx="20" ry="19" fill="#fbe6d8"/>
+    <path d="M13 27 Q15 11 32 11 Q49 11 51 27 Q45 18 32 18 Q19 18 13 27Z" fill="#2b2b2b"/>
+    <ellipse cx="17" cy="37" rx="4.5" ry="3" fill="#f6b8a6" opacity=".7"/><ellipse cx="47" cy="37" rx="4.5" ry="3" fill="#f6b8a6" opacity=".7"/>
+    <path d="M22 31 Q25.5 27.5 29 31" fill="none" stroke="#3a2a22" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="M35 31 Q38.5 27.5 42 31" fill="none" stroke="#3a2a22" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="M26 39 Q32 45 38 39" fill="#fff" stroke="#3a2a22" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M24 46 Q32 50 40 46" fill="none" stroke="#efd2c2" stroke-width="2"/></svg>`,
+  sato: `<svg viewBox="0 0 64 64" aria-hidden="true">
+    <rect x="17" y="50" width="30" height="16" rx="7" fill="#2f3e46"/>
+    <ellipse cx="32" cy="31" rx="15" ry="17" fill="#f1d3bd"/>
+    <path d="M17 26 Q18 12 32 12 Q46 12 47 26 L44 21 Q32 16 20 21Z" fill="#1d1d1d"/>
+    <path d="M23 26 L29 27" stroke="#1d1d1d" stroke-width="2" stroke-linecap="round"/><path d="M35 27 L41 26" stroke="#1d1d1d" stroke-width="2" stroke-linecap="round"/>
+    <circle cx="26" cy="31" r="1.8" fill="#222"/><circle cx="38" cy="31" r="1.8" fill="#222"/>
+    <path d="M28 40 L36 40" stroke="#7a4c3a" stroke-width="2" stroke-linecap="round"/></svg>`,
+};
 const CREW = [
-  {from: 0,   code: 'CALLSIGN: DAWN',  name: '朝番・タナカ', lines: {
+  {from: 0,   code: 'CALLSIGN: DAWN',  name: '朝番・タナカ', face: 'tanaka', lines: {
     good: ['出だし順調。この調子で取りかかろう', '朝のうちに貯金を作っておこう'],
     warn: ['朝から少し重い。段取りを先に固めよう', '最初の1時間が勝負だ'],
     bad:  ['量が多い。応援の手配を早めに考えよう', '今のうちに手を打てば間に合う'], done: ['朝のうちに片付いた。見事だ']}},
-  {from: 11*60, code: 'CALLSIGN: NOON', name: '昼番・サトウ', lines: {
+  {from: 11*60, code: 'CALLSIGN: NOON', name: '昼番・サトウ', face: 'sato', lines: {
     good: ['折り返しも順調。昼休みはしっかり取ろう', 'ペース良好。このまま流していこう'],
     warn: ['午後の巻き返しが要る。梱包とピックの手を合わせよう', 'ここで詰めれば締めに余裕が出る'],
     bad:  ['遅れが出ている。手の空いた人はピックへ', '残りを数えて、持ち場を寄せよう'], done: ['昼で全部終わった。上出来だ']}},
-  {from: 15*60, code: 'CALLSIGN: DUSK', name: '夕番・タナカ', lines: {
+  {from: 15*60, code: 'CALLSIGN: DUSK', name: '夕番・タナカ', face: 'tanaka', lines: {
     good: ['最終集荷まで余裕あり。最後まで丁寧に', 'ラストスパート。ミスなく締めよう'],
     warn: ['締めが近い。送り状の貼り忘れに注意', 'あと一息。最後の山を越えよう'],
     bad:  ['集荷に間に合わない恐れ。持ち込みの準備を', '全員でラストに集中しよう'], done: ['今日の作戦、完了。おつかれさまでした']}},
@@ -330,7 +355,7 @@ function crewSay(kind, nowM, done) {
   const c = [...CREW].reverse().find(x => nowM >= x.from) || CREW[0];
   const arr = done ? c.lines.done : (c.lines[kind] || c.lines.good);
   const say = arr[Math.floor(nowM / 20) % arr.length];
-  return `<div class="comms"><div class="who">${c.code}<b>${c.name}</b></div><div class="say">${say}</div><div class="sig">◉ LIVE ${hhmm(nowM)}</div></div>`;
+  return `<div class="comms"><div class="ava">${FACE[c.face] || ''}</div><div class="who">${c.code}<b>${c.name}</b></div><div class="say">${say}</div><div class="sig">◉ LIVE ${hhmm(nowM)}</div></div>`;
 }
 function render() {
   if (!D) return;
