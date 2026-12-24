@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Haco-Logi 送り状変更</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Source+Serif+4:opsz,wght@8..60,600&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#fff8dc;--card:#fff;--ink:#0f1111;--mut:#565959;--red:#cc0c39;--acc:#ffd814;--accb:#f2c200;--blk:#232f3e;--sl:#007185;--pan:#fff4c4;--rule:#d5d9d9;--ok:#067d62;
+  --neko:#1f5fbf;--nekobg:#e6efff;--compact:#13804a;--compactbg:#e3f6ea;--taq:#d9650b;--taqbg:#fff0e1}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,"Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Source Serif 4","Noto Sans JP",serif;font-weight:600;line-height:1.15;margin:0}
+h2{font-size:19px;margin:0 0 8px}
+button,select,input{font:inherit;font-size:16px}
+button{min-height:44px;border-radius:8px;border:1px solid var(--rule);background:var(--card);color:var(--ink);padding:0 14px;cursor:pointer}
+button:disabled{opacity:.4;cursor:not-allowed}
+button:focus-visible,input:focus-visible{outline:3px solid var(--sl);outline-offset:2px}
+.pri{background:var(--acc);border-color:var(--accb);color:#0f1111;font-weight:700}
+.sec{background:var(--blk);border-color:var(--blk);color:#fff;font-weight:600}
+.wrap{max-width:720px;margin:0 auto;padding:0 14px}
+.note{font-size:13px;color:var(--mut)}
+header{background:var(--blk);color:#fff;border-bottom:4px solid var(--acc);padding:12px 0}
+header h1{font-size:22px}
+header .note{color:#d5dbdb}
+.box{background:var(--card);border:1px solid var(--rule);border-radius:12px;padding:14px;margin:14px 0}
+.big{width:100%;min-height:56px;font-size:18px;border-radius:10px}
+.row{display:flex;gap:8px;align-items:center}
+.row > *{flex:1}
+#codeIn{min-height:56px;border:2px solid #888c8c;border-radius:10px;padding:0 12px;font-size:20px;width:100%}
+#status{min-height:24px;margin:10px 0 0;font-weight:600}
+#status.bad{color:var(--red)} #status.good{color:var(--ok)}
+.hidden,[hidden]{display:none!important}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:16px}
+.kv b{font-weight:700}
+.kindtag{display:inline-block;border-radius:999px;padding:2px 12px;font-weight:700;font-size:15px}
+.k-neko{background:var(--nekobg);color:var(--neko)} .k-compact{background:var(--compactbg);color:var(--compact)} .k-taq{background:var(--taqbg);color:var(--taq)}
+.items{list-style:none;margin:8px 0 0;padding:0}
+.items li{border-top:1px solid var(--rule);padding:6px 0;display:flex;gap:10px;font-size:15px}
+.items li .loc{font-weight:700;flex:0 0 74px}
+.items li .q{flex:0 0 auto;font-weight:700}
+.items li .nm{flex:1}
+.warn{background:#fde8ec;color:var(--red);border-radius:8px;padding:8px 10px;font-weight:700;margin:8px 0}
+.info{background:#fff7d6;border-radius:8px;padding:8px 10px;margin:8px 0;font-size:15px}
+.tabs{display:flex;gap:6px;margin-bottom:10px}
+.tabs button{flex:1;min-height:50px;font-weight:700}
+.tabs button.on{background:var(--blk);color:#fff;border-color:var(--blk)}
+.kinds{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.kinds button{min-height:76px;font-size:18px;font-weight:700;border-width:3px}
+.kinds button.neko{border-color:var(--neko);color:var(--neko);background:var(--nekobg)}
+.kinds button.compact{border-color:var(--compact);color:var(--compact);background:var(--compactbg)}
+.kinds button.taq{border-color:var(--taq);color:var(--taq);background:var(--taqbg)}
+.kinds button.sel{box-shadow:0 0 0 4px var(--blk) inset}
+.kinds small{display:block;font-size:12px;font-weight:400}
+.adds{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.adds button{min-height:64px;font-size:22px;font-weight:700}
+.adds button.sel{background:var(--blk);color:#fff}
+#summary{font-size:17px;font-weight:700;margin:10px 0}
+.spin{display:inline-block;width:18px;height:18px;border:3px solid #ccc;border-top-color:var(--blk);border-radius:50%;animation:sp 1s linear infinite;vertical-align:-3px;margin-right:6px}
+@keyframes sp{to{transform:rotate(360deg)}}
+#paper{border-radius:14px;padding:16px;text-align:center;margin:10px 0;border:4px solid}
+#paper .t1{font-size:17px;font-weight:700}
+#paper .t2{font-size:28px;font-weight:700;line-height:1.3;margin:6px 0}
+#paper.neko{border-color:var(--neko);background:var(--nekobg);color:var(--neko)}
+#paper.compact{border-color:var(--compact);background:var(--compactbg);color:var(--compact)}
+#paper.taq{border-color:var(--taq);background:var(--taqbg);color:var(--taq)}
+.chk{display:flex;gap:10px;align-items:center;font-size:18px;font-weight:700;margin:10px 0;cursor:pointer}
+.chk input{width:28px;height:28px}
+.old{font-size:18px;font-weight:700;color:var(--red);margin:10px 0}
+.nos{font-size:20px;font-weight:700;letter-spacing:.03em}
+#live{position:fixed;inset:0;z-index:30;background:#000;color:#fff;display:flex;flex-direction:column}
+.lv-top{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;padding-top:max(10px,env(safe-area-inset-top))}
+.lv-top b{font-size:18px}.lv-top button{background:#fff;color:#000;border:0}
+.lv-wrap{position:relative;flex:1;overflow:hidden}
+.lv-wrap video{width:100%;height:100%;object-fit:cover;display:block}
+.lv-band{position:absolute;left:4%;right:4%;top:32.5%;height:35%;border:2px solid rgba(255,255,255,.85);border-radius:12px;box-shadow:0 0 0 9999px rgba(0,0,0,.35)}
+.lv-line{position:absolute;left:6%;right:6%;top:50%;height:3px;background:#e3120b;box-shadow:0 0 8px #e3120b}
+.lv-wrap.hit .lv-band{border-color:#5fc98d;box-shadow:0 0 0 9999px rgba(29,122,70,.35)}
+.lv-msg{padding:14px;padding-bottom:max(14px,env(safe-area-inset-bottom));font-weight:600;font-size:16px;min-height:3.2em}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <h1>Haco-Logi 送り状変更</h1>
+  <div class="note">送り状を読む → 種類を変える／箱を増やす → 印刷</div>
+</div></header>
+<main class="wrap">
+
+<section class="box" id="scanBox">
+  <h2>1. 送り状か注文のバーコードを読む</h2>
+  <div class="note">送り状の番号（12桁）か、一体型伝票の注文のバーコードを読んでください。手で打っても使えます。</div>
+  <div class="row" style="margin-top:8px">
+    <input id="codeIn" inputmode="numeric" autocomplete="off" placeholder="ここで読む・打つ">
+    <button class="pri" id="goBtn" style="flex:0 0 90px;min-height:56px">探す</button>
+  </div>
+  <button class="sec big" id="camBtn" style="margin-top:10px">カメラで読む</button>
+  <p id="status"></p>
+</section>
+
+<section class="box hidden" id="orderBox">
+  <h2>2. 注文の中身</h2>
+  <div class="kv">
+    <span>注文番号</span><b id="oNo"></b>
+    <span>今の送り状</span><span><span id="oKind" class="kindtag"></span> <b id="oTn"></b></span>
+  </div>
+  <div id="oExtra" class="info hidden"></div>
+  <div id="oRush" class="info hidden">お急ぎ便・日時指定の注文です。ネコポスにはできません。</div>
+  <ul class="items" id="oItems"></ul>
+  <div id="oJob" class="info hidden"></div>
+  <button class="big hidden" id="reprintBtn" style="margin-top:8px">前に作った送り状を印刷し直す</button>
+</section>
+
+<section class="box hidden" id="chooseBox">
+  <h2>3. どうしますか</h2>
+  <div class="tabs">
+    <button id="tabKind" class="on">種類を変える</button>
+    <button id="tabAdd">箱を増やす</button>
+  </div>
+  <div id="paneKind">
+    <div class="kinds">
+      <button class="neko" data-kind="neko">ネコポス<small>ネコポス用紙</small></button>
+      <button class="compact" data-kind="compact">コンパクト<small>A4マルチ</small></button>
+      <button class="taq" data-kind="taq">宅急便<small>A4マルチ</small></button>
+    </div>
+    <div class="note" style="margin-top:6px">古い送り状はヤマトのデータから消します。貼っていたら、はがして捨ててください。</div>
+  </div>
+  <div id="paneAdd" class="hidden">
+    <div id="addNote" class="info hidden"></div>
+    <div class="adds">
+      <button data-add="1">＋1</button><button data-add="2">＋2</button><button data-add="3">＋3</button><button data-add="4">＋4</button>
+    </div>
+    <div class="note" style="margin-top:6px">今の送り状はそのまま使います。増やした箱の分だけ、新しい送り状が出ます。</div>
+  </div>
+  <div id="summary"></div>
+  <button class="pri big" id="doBtn" disabled>作り直す</button>
+  <button class="big" id="resetBtn" style="margin-top:8px">やめる（次の注文を読む）</button>
+</section>
+
+<section class="box hidden" id="jobBox">
+  <h2>4. 送り状</h2>
+  <div id="jobState"></div>
+  <div id="doneBox" class="hidden">
+    <div id="paper"><div class="t1">⚠ 印刷の前に用紙をセットしてください</div><div class="t2" id="paperName"></div></div>
+    <div class="nos" id="newNos"></div>
+    <label class="chk"><input type="checkbox" id="setOk"> 用紙をセットした</label>
+    <button class="pri big" id="printBtn" disabled>印刷する</button>
+    <div class="old" id="oldMsg"></div>
+    <div id="jobWarn" class="info hidden"></div>
+  </div>
+  <button class="sec big" id="nextBtn" style="margin-top:10px">次の注文を読む</button>
+</section>
+
+</main>
+
+<div id="live" hidden>
+  <div class="lv-top"><b id="liveTitle"></b><button type="button" id="liveClose">閉じる</button></div>
+  <div class="lv-wrap" id="liveWrap"><video id="liveVideo" playsinline muted autoplay></video><div class="lv-band"></div><div class="lv-line"></div></div>
+  <div class="lv-msg" id="liveMsg">赤い線をバーコードに合わせてください</div>
+</div>
+<script src="zxing-reader.js"></script>
+<script>
+{
+const VER = '20261224b';
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const say = (t, c) => { const e = $('#status'); e.textContent = t || ''; e.className = c || ''; if (!$('#live').hidden) $('#liveMsg').textContent = t || '赤い線をバーコードに合わせてください'; };
+window.addEventListener('error', e => say('エラー：' + (e.message || e), 'bad'));
+window.addEventListener('unhandledrejection', e => say('エラー：' + ((e.reason && (e.reason.message || e.reason.name)) || e.reason), 'bad'));
+
+// 合言葉：梱包場の QR（#k=… か ?k=…）で1回開けば端末に残る。事務所の合言葉（box-key）でも使える
+{ const qs = location.search.match(/[?&]k[=\-:~.]([A-Za-z0-9_\-]{12,})/);
+  const h = location.hash.startsWith('#k=') ? decodeURIComponent(location.hash.slice(3)) : (qs ? qs[1] : '');
+  if (h) { try { localStorage.setItem('rl-key', h); } catch (e) {} window.__RLK = h; history.replaceState(null, '', location.pathname); } }
+const SEND_URL = 'https://script.google.com/macros/s/AKfycbwCR6Y3rWF5pzhwpN8HlKLkKyR5QpxT4s4vXaHBv3qtbxSgwu-xFGTn8arPLuav_1nH/exec';
+let RK = null;
+async function sha(t) { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''); }
+async function rk() {
+  if (RK) return RK;
+  let k = window.__RLK; try { k = k || localStorage.getItem('rl-key'); } catch (e) {}
+  if (k) return RK = await sha('haco-logi-relabel:' + k);
+  let b = null; try { b = localStorage.getItem('box-key'); } catch (e) {}
+  if (b) return RK = await sha('haco-logi-read:' + b);
+  return null;
+}
+async function api(body, ms) {
+  const r = await rk();
+  if (!r) throw new Error('梱包場の QR コードから一度開いてください');
+  const ac = new AbortController(); const t = setTimeout(() => ac.abort(), ms || 20000);
+  try {
+    const res = await fetch(SEND_URL, { method: 'POST', body: JSON.stringify(Object.assign({ rk: r }, body)), signal: ac.signal });
+    const j = await res.json();
+    if (!j.ok) throw new Error(j.error === 'forbidden' ? '合言葉が違います。梱包場の QR コードから開き直してください'
+      : j.error === 'pc' ? '事務所の PC が止まっています（受付は 6:50〜19:30）。事務所に連絡してください'
+      : j.error === 'busy' ? '混み合っています。少し待ってもう一度押してください' : (j.error || '受け口のエラー'));
+    return j;
+  } finally { clearTimeout(t); }
+}
+
+const KIND = { neko: 'ネコポス', compact: 'コンパクト', taq: '宅急便' };
+const PAPER = { neko: 'ネコポス用紙（A4・6枚）', compact: 'A4マルチ', taq: 'A4マルチ' };
+const fmtNo = n => String(n || '').replace(/^(\d{4})(\d{4})(\d{4})$/, '$1-$2-$3');
+const ACTIVE = /^(受付|待ち|処理中|発行中|登録中)$/;
+let REC = null, MODE = 'kind', PICK = null, ADD = 0, JOB = null, POLL = 0;
+
+function show(id, on) { $(id).classList.toggle('hidden', !on); }
+function reset() {
+  REC = null; JOB = null; PICK = null; ADD = 0; clearTimeout(POLL);
+  ['#orderBox', '#chooseBox', '#jobBox'].forEach(x => show(x, false)); show('#scanBox', true);
+  $('#codeIn').value = ''; say(''); setTimeout(() => $('#codeIn').focus(), 50);
+}
+
+async function lookup(code) {
+  code = String(code || '').trim();
+  if (!code) return;
+  say('探しています…');
+  let j;
+  try { j = await api({ action: 'rl_lookup', code }); } catch (e) { say(e.message, 'bad'); return; }
+  if (j.error === 'noindex') { say('事務所の PC の準備ができていません。少し待ってからもう一度読んでください', 'bad'); return; }
+  if (!j.rec) { say('この送り状・注文が見つかりません（静岡で直近4日に出した送り状だけ作り直せます）', 'bad'); return; }
+  say('');
+  REC = j.rec; render();
+  if (j.job && ACTIVE.test(j.job.state) && !j.job.stale) { JOB = j.job; showJob(); return; }
+  if (j.job && j.job.stale) say('前の依頼（' + j.job.id + '）が途中で止まっています。もう一度頼むと新しい依頼になります', 'bad');
+  // 前に作り直した送り状（紙詰まり・画面を閉じたとき用）
+  if (j.job && j.job.state === '完了' && j.job.hasPdf) {
+    const done = j.job;
+    show('#reprintBtn', true);
+    $('#reprintBtn').onclick = () => { JOB = done; showJob(); };
+  }
+}
+
+function render() {
+  const r = REC;
+  $('#oNo').textContent = r.o;
+  $('#oKind').textContent = KIND[r.kind] || r.kind; $('#oKind').className = 'kindtag k-' + r.kind;
+  $('#oTn').textContent = fmtNo(r.no);
+  $('#oItems').innerHTML = (r.items || []).map(x => '<li><span class="loc">' + esc(x[0]) + '</span><span class="nm">' + esc(x[3] || x[1]) + '<br><span class="note">' + esc(x[1]) + '</span></span><span class="q">×' + esc(x[2]) + '</span></li>').join('')
+    || '<li class="note">明細を読めませんでした</li>';
+  show('#oExtra', (r.extra || []).length); $('#oExtra').textContent = (r.extra || []).length ? '増やした箱の送り状：' + r.extra.map(fmtNo).join('、') : '';
+  show('#oRush', !!r.rush);
+  show('#oJob', false); show('#reprintBtn', false);
+  show('#scanBox', false); show('#orderBox', true); show('#chooseBox', true); show('#jobBox', false);
+  setMode('kind');
+}
+function setMode(m) {
+  MODE = m; PICK = null; ADD = 0;
+  $('#tabKind').classList.toggle('on', m === 'kind'); $('#tabAdd').classList.toggle('on', m === 'add');
+  show('#paneKind', m === 'kind'); show('#paneAdd', m === 'add');
+  document.querySelectorAll('.kinds button').forEach(b => {
+    const k = b.dataset.kind;
+    b.disabled = (k === REC.kind) || (k === 'neko' && REC.rush);
+    b.classList.remove('sel');
+  });
+  document.querySelectorAll('.adds button').forEach(b => b.classList.remove('sel'));
+  const notTaq = REC.kind !== 'taq';
+  show('#addNote', notTaq);
+  $('#addNote').textContent = notTaq ? 'いまは' + KIND[REC.kind] + 'です。ネコポス・コンパクトは1箱だけなので、宅急便に変えて箱を増やします（今の送り状は消します）。' : '';
+  summary();
+}
+function summary() {
+  let t = '', ok = false;
+  if (MODE === 'kind' && PICK) { t = KIND[REC.kind] + ' → ' + KIND[PICK] + ' に変えます'; ok = true; }
+  if (MODE === 'add' && ADD) {
+    t = REC.kind === 'taq' ? '宅急便の送り状を ' + ADD + ' 枚増やします（全部で ' + (ADD + 1) + ' 箱）'
+                           : KIND[REC.kind] + ' → 宅急便 ' + (ADD + 1) + ' 箱に変えます（送り状 ' + (ADD + 1) + ' 枚）';
+    ok = true;
+  }
+  $('#summary').textContent = t; $('#doBtn').disabled = !ok;
+}
+document.querySelectorAll('.kinds button').forEach(b => b.addEventListener('click', () => {
+  if (b.disabled) return; PICK = b.dataset.kind;
+  document.querySelectorAll('.kinds button').forEach(x => x.classList.toggle('sel', x === b)); summary(); }));
+document.querySelectorAll('.adds button').forEach(b => b.addEventListener('click', () => {
+  ADD = +b.dataset.add; document.querySelectorAll('.adds button').forEach(x => x.classList.toggle('sel', x === b)); summary(); }));
+$('#tabKind').onclick = () => setMode('kind');
+$('#tabAdd').onclick = () => setMode('add');
+$('#resetBtn').onclick = reset;
+$('#nextBtn').onclick = reset;
+
+$('#doBtn').onclick = async () => {
+  let body;
+  if (MODE === 'kind') body = { op: 'kind', kind: PICK, count: 1 };
+  else if (REC.kind === 'taq') body = { op: 'add', kind: 'taq', count: ADD };
+  else body = { op: 'kind', kind: 'taq', count: ADD + 1 };
+  $('#doBtn').disabled = true;
+  try {
+    const j = await api(Object.assign({ action: 'rl_request', order: REC.o, rid: VER + '-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) }, body));
+    JOB = j.job; showJob();
+  } catch (e) { say(e.message, 'bad'); alert(e.message); $('#doBtn').disabled = false; }
+};
+
+function showJob() {
+  show('#chooseBox', false); show('#jobBox', true);
+  const s = JOB || {};
+  const active = ACTIVE.test(s.state);
+  $('#jobState').innerHTML = active ? '<div class="info"><span class="spin"></span><b>' + esc(s.state) + '</b>　' + esc(s.msg || '') + '</div>'
+    : s.state === '完了' ? '<div class="info" style="background:#e3f4ef;color:#067d62"><b>新しい送り状ができました</b></div>'
+    : '<div class="warn">' + esc(s.state || '') + '：' + esc(s.msg || '') + '</div>';
+  show('#doneBox', s.state === '完了');
+  if (s.state === '完了') {
+    const k = s.kind || 'taq';
+    $('#paper').className = k; $('#paperName').textContent = PAPER[k] || s.paper || '';
+    $('#newNos').textContent = '新しい送り状：' + (s.nos || []).map(fmtNo).join('、');
+    const olds = [].concat(s.old || []).filter(Boolean);
+    $('#oldMsg').textContent = olds.length ? '古い送り状 ' + olds.map(fmtNo).join('、') + ' は使えません。貼っていたら、はがして捨ててください。'
+      : (REC ? '元の送り状 ' + fmtNo(REC.no) + ' はそのまま使います。' : '');
+    show('#jobWarn', !!s.msg); $('#jobWarn').textContent = s.msg ? '事務所へのお知らせ：' + s.msg : '';
+    $('#setOk').checked = false; $('#printBtn').disabled = true;
+  }
+  clearTimeout(POLL);
+  if (active) POLL = setTimeout(poll, 3000);
+}
+async function poll() {
+  try { const j = await api({ action: 'rl_status', id: JOB.id }); if (j.job) JOB = j.job; } catch (e) {}
+  showJob();
+}
+$('#setOk').onchange = () => { $('#printBtn').disabled = !$('#setOk').checked; };
+$('#printBtn').onclick = async () => {
+  $('#printBtn').disabled = true; const old = $('#printBtn').textContent; $('#printBtn').textContent = '送り状を読み込んでいます…';
+  try {
+    const j = await api({ action: 'rl_pdf', id: JOB.id }, 60000);
+    const bin = atob(j.data), u8 = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    const url = URL.createObjectURL(new Blob([u8], { type: 'application/pdf' }));
+    const w = window.open(url, '_blank');
+    if (!w) { const a = document.createElement('a'); a.href = url; a.download = j.name || 'okurijo.pdf'; document.body.appendChild(a); a.click(); a.remove(); }
+    say('PDF を開きました。用紙を確かめてから印刷してください', 'good');
+  } catch (e) { say('送り状を読み込めませんでした：' + e.message, 'bad'); alert('送り状を読み込めませんでした：' + e.message); }
+  $('#printBtn').textContent = old; $('#printBtn').disabled = !$('#setOk').checked;
+};
+
+// 入力：バーコードリーダーは最後に Enter を送る
+$('#codeIn').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); $('#goBtn').click(); } });
+$('#goBtn').onclick = () => { const v = $('#codeIn').value; $('#codeIn').value = ''; lookup(v); };
+
+// カメラ（Haco-Logi Size と同じ読み方）。送り状は NW-7（Codabar）、一体型伝票の注文は Code39
+let ready = null;
+function zx() { if (!ready) { ZXingWASM.prepareZXingModule({ overrides: { locateFile: (p, pre) => p.endsWith('.wasm') ? new URL('zxing_reader.wasm', document.baseURI).href : pre + p } }); ready = Promise.resolve(); } return ready; }
+async function liveScan(title, formats, onHit) {
+  let st;
+  say('カメラを起動しています…');
+  try {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw { name: 'カメラの機能がこのページに渡されていません' };
+    st = await Promise.race([
+      navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false }),
+      new Promise((_, rej) => setTimeout(() => rej({ name: '6秒待っても許可の画面が出ませんでした' }), 6000))
+    ]);
+    say('');
+  } catch (e) { say('カメラを使えませんでした（' + (e && e.name || e) + '）。番号を手で打ってください。', 'bad'); return; }
+  await zx();
+  const ov = $('#live'), v = $('#liveVideo'), wrap = $('#liveWrap');
+  $('#liveTitle').textContent = title; $('#liveMsg').textContent = '赤い線をバーコードに合わせてください';
+  v.srcObject = st; ov.hidden = false;
+  try { await v.play(); } catch (e) {}
+  const cv = document.createElement('canvas'), cx = cv.getContext('2d', { willReadFrequently: true });
+  let stop = false, timer = 0;
+  const end = () => { stop = true; clearTimeout(timer); st.getTracks().forEach(t => t.stop()); v.srcObject = null; ov.hidden = true; };
+  $('#liveClose').onclick = end;
+  const tick = async () => {
+    if (stop) return;
+    if (v.videoWidth) {
+      const w = v.videoWidth, h = v.videoHeight, bh = Math.round(h * 0.35), y = Math.round((h - bh) / 2);
+      cv.width = w; cv.height = bh; cx.drawImage(v, 0, y, w, bh, 0, 0, w, bh);
+      try {
+        const r = await ZXingWASM.readBarcodes(cx.getImageData(0, 0, w, bh), { formats, maxNumberOfSymbols: 1, tryHarder: true });
+        const t = (r.find(x => x.isValid !== false) || {}).text;
+        if (t) {
+          if (navigator.vibrate) navigator.vibrate(60);
+          wrap.classList.add('hit'); end(); onHit(t); return;
+        }
+      } catch (e) {}
+    }
+    timer = setTimeout(tick, 120);
+  };
+  tick();
+}
+$('#camBtn').onclick = () => liveScan('送り状か注文のバーコード', ['Codabar', 'Code128', 'ITF', 'Code39', 'QRCode'], t => lookup(t.replace(/^[A-Da-d]|[A-Da-d]$/g, '')));
+
+(async () => { reset(); if (!(await rk())) say('梱包場の QR コードから一度開いてください（合言葉が入っていません）', 'bad'); })();
+}
+</script>
+</body>
+</html>
