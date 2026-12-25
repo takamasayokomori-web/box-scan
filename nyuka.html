@@ -42,10 +42,10 @@ table{width:100%;border-collapse:collapse;font-size:14px;margin-top:8px} td,th{b
 <header><b>Haco-Logi 入庫</b><small id="hd">試作・送信はまだしません</small><button class="back" id="restart">最初から</button></header>
 <div class="wrap" id="app"><div class="q"><h2>読み込み中…</h2></div></div>
 <script>
-// Haco-Logi 入庫（試作 20261225d）。12/23 横森さん「誰でもできるよう、何をしてください・これはありますか・有り無し、で脳死でもできるように」
+// Haco-Logi 入庫（試作 20261225e）。12/23 横森さん「誰でもできるよう、何をしてください・これはありますか・有り無し、で脳死でもできるように」
 // 発注の一覧は nyuka_sync.py が NetSuite から作る nyuka.enc（Haco-Logi と同じ合言葉で暗号化）。
 // 試作なので結果はこの端末にだけ残す（エアロジ・NetSuite には入れない）。
-const VER = '20261225d';
+const VER = '20261225e';
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 (function () { const h = location.hash; const qk = new URLSearchParams(location.search).get('k');
@@ -116,7 +116,7 @@ function tell(q, sub, label, onOk, stepNo) {
   screen(stepNo, '<h2>' + q + '</h2>' + (sub || '') + '<div class="btns"><button class="yes" id="ok">' + (label || 'できた') + '</button></div>');
   $('ok').onclick = onOk;
 }
-// ===== 流れ（20261225d・横森さん）=====
+// ===== 流れ（20261225e・横森さん）=====
 // 商品を1件スキャン →「注番はこれですか？」そう／違う／わからない → 数 → 棚入れ待ちに置く（仮入庫）。棚入れは別の工程。納品書の写真・注番の打ち込み・印刷はしない。
 // 数が注番の残りより多ければ、次の注番も聞く（注番をまたいで受領）。決まらない分は「注番 未確定」（在庫には入れる・事務所が決める）。
 let USED = [];                       // この荷物で「そう」と答えた注番（次の商品で先に聞く）
@@ -196,7 +196,7 @@ function over() {                    // 選んだ注番の残りより多けれ�
 function shelf() {                   // 仮入庫まで（12/25 横森さん「棚のバーコードを読むのはあとの工程・エアロジの棚入れ」）
   const good = S.count - S.broken; S.shelf = good ? '棚入れ待ち' : '破損';
   if (!good) return finish();
-  screen('4 / 仮置き', '<h2>「棚入れ待ち」の場所に置いてください</h2><p><b>' + esc(S.item.nm) + '</b></p><div class="shelf">' + good + ' 個</div><p class="note">棚に入れるのは、あとの作業（棚入れ）です</p><div class="btns"><button class="yes" id="ok">置いた</button>' + (S.broken ? '' : '<button class="no" id="b">壊れがある</button>') + '</div>');
+  screen('4 / 仮置き', '<h2>かご台車かパレットに載せてください</h2><p><b>' + esc(S.item.nm) + '</b></p><div class="shelf">' + good + ' 個</div><p class="note">棚に入れるのは、あとの作業（棚入れ）です</p><div class="btns"><button class="yes" id="ok">載せた</button>' + (S.broken ? '' : '<button class="no" id="b">壊れがある</button>') + '</div>');
   $('ok').onclick = finish;
   if ($('b')) $('b').onclick = () => count('壊れた数はいくつですか？', '', '4 / 破損', 0, n => { S.broken = Math.min(n, S.count); tell('壊れたものは「破損」の場所に置いてください', '<div class="shelf">破損 ' + S.broken + ' 個</div>', '置いた', shelf, '4 / 破損'); });
 }
