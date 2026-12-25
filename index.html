@@ -75,7 +75,7 @@ button:disabled{opacity:.4}
 </style>
 <header><div class="wrap">
   <div style="flex-basis:100%"><span class="tab">Haco-Logi PO</span> <label class="btn" style="display:inline-flex;align-items:center;min-height:36px;padding:0 12px;border-radius:8px;cursor:pointer;border:1px solid var(--rule);font-size:14px;margin-left:8px">データを読み込む<input id="dataFile" type="file" accept=".json,application/json" hidden></label> <span id="dataName" class="note"></span></div>
-  <p class="note" style="margin:0;width:100%">版 12/25-1</p>
+  <p class="note" style="margin:0;width:100%">版 12/25-2</p>
   <div class="start" hidden>
     <form class="fcbar" id="poForm">
       <input id="poIn" type="hidden"><datalist id="poList"></datalist>
@@ -333,12 +333,14 @@ if (!S.fc || !fcs[S.fc]) S.fc = fcList[0];
 $('#poList').innerHTML = DATA.map(p => `<option value="${esc(p.po)}">${esc(p.fc)}</option>`).join('');
 $('#fc').innerHTML = fcList.map(f => `<option value="${esc(f)}">${esc(f)}（PO ${fcs[f].length}件・${units(f)}点）</option>`).join('');
 
+// 12/25 横森さん：棚に現物が無い分。注文から減らす数を S.short[PO|JAN] に持つ（送信するとマイナスの数量で届き、PC が VC・NetSuite を減らす）
+const shortN = (po, jan) => (S.short || {})[po + '|' + jan] || 0;
 // 必要数（FC内の PO×JAN）
 function needs(fc) {
   const m = [];
   const sel = S.pos.filter(x => fcs[fc].some(p => p.po === x));   // 12/14：読んだ PO だけを出す（追加もできる）
   if (!sel.length && !S.all) return m;   // 12/14：リセット後・PO を読む前は何も出さない
-  for (const p of fcs[fc]) if (!sel.length || sel.includes(p.po)) for (const i of p.items) m.push({ po: p.po, jan: i.jan, asin: i.asin, name: i.name, need: i.qty });
+  for (const p of fcs[fc]) if (!sel.length || sel.includes(p.po)) for (const i of p.items) m.push({ po: p.po, jan: i.jan, asin: i.asin, name: i.name, need: Math.max(0, i.qty - shortN(p.po, i.jan)), full: i.qty, sh: shortN(p.po, i.jan) });
   return m;
 }
 function packed(fc) { // 確定済み＋作業中の箱を合わせた PO×JAN の数
@@ -454,15 +456,16 @@ function render() {
   S.done ||= {};
   const itemHtml = r => {
     const k = r.po + '|' + r.jan, g = c[k] || 0, inBox = (cur.find(l => l.po === r.po && l.jan === r.jan) || {}).qty || 0;
-    const fixed = S.done[fc + '|' + k];
-    const st = fixed ? `<span class="pst done">✓ 確定（${g}個）</span>` : '';
+    const fixed = S.done[fc + '|' + k], gone = r.sh && !r.need, sentSh = (S.shSent || {})[k];
+    const st = (fixed ? `<span class="pst done">✓ 確定（${g}個）</span>` : '') + (r.sh ? `<span class="nv" style="font-size:15px">棚に無い ${r.sh}個</span>` : '');
+    const shBtn = r.sh ? (sentSh ? '' : `<button type="button" class="sm" data-act="unshort" data-k="${esc(k)}">棚に無いを取消</button>`) : g < r.need ? `<button type="button" class="sm" data-act="short" data-k="${esc(k)}" style="color:#b00020">棚に無い</button>` : '';
     // 12/14 横森さん：商品のバーコードを読むまでは数を入れられない（取り違え防止）
     const ok = S.ver[fc + '|' + r.jan];
-    return `<div class="pitem ${fixed ? 'fin' : ok ? 'open' : ''}" data-jan="${esc(r.jan)}">
-      <div class="phead"><span class="pnm">${esc(r.name)}</span><span class="pneed">${r.need}個</span></div>
-      <span class="pjan">${esc(r.jan)}${fixed ? '' : ok ? ' <span class="vf">✓ バーコード照合済</span>' : ' <span class="nv">商品のバーコードを読んでください</span>'}</span>
+    return `<div class="pitem ${fixed || gone ? 'fin' : ok ? 'open' : ''}" data-jan="${esc(r.jan)}">
+      <div class="phead"><span class="pnm">${esc(r.name)}</span><span class="pneed">${r.sh ? `<s style="color:#777">${r.full}</s> ` : ''}${r.need}個</span></div>
+      <span class="pjan">${esc(r.jan)}${fixed || gone ? '' : ok ? ' <span class="vf">✓ バーコード照合済</span>' : ' <span class="nv">商品のバーコードを読んでください</span>'}</span>
       <div class="pact">${st}
-        ${fixed ? `<button type="button" class="sm" data-act="unfix" data-k="${esc(k)}">確定を取消</button>` : `
+        ${gone ? '' : fixed ? `<button type="button" class="sm" data-act="unfix" data-k="${esc(k)}">確定を取消</button>` : `
         <span class="step">
           <button type="button" class="sec sq" data-act="minus" data-k="${esc(k)}" aria-label="1個減らす" ${inBox ? '' : 'disabled'}>−</button>
           <button type="button" class="qnum ${g > r.need ? 'over' : g === r.need ? 'ok' : ''}" data-act="num" data-k="${esc(k)}" aria-label="数を入力" ${ok ? '' : 'disabled'}>${g}</button>
@@ -472,6 +475,7 @@ function render() {
         <button type="button" class="sec" data-act="all" data-k="${esc(k)}" ${g >= r.need || !ok ? 'disabled' : ''}>全部</button>
         <button type="button" class="sec" data-act="num" data-k="${esc(k)}" ${ok ? '' : 'disabled'}>数を入力</button>
         <button type="button" class="pri" data-act="fix" data-k="${esc(k)}" ${inBox > 0 ? '' : 'disabled'}>確定</button>`}
+        ${shBtn}
       </div></div>`;
   };
   // 12/14 横森さん：同梱追加を押すと、下にまた「注文ID・商品・梱包」が並ぶ
@@ -486,7 +490,7 @@ function render() {
       <button type="button" class="${cls('#packOk')}" data-do="pack" ${dis($('#packOk').disabled)}>${esc($('#packOk').textContent)}</button></div>
       <p class="note" style="margin:8px 0 0">${esc($('#packState').textContent)}</p>`;
   const prodTop = () => `<button type="button" class="${cls('#prodLive')} bigbtn" data-do="prod" ${dis($('#prodLive').disabled)}>商品のバーコードを読む</button>
-      <p class="warn" style="margin:4px 0 8px">⚠ 商品の現物に付いているバーコードを読んでください。読めない商品は箱に入れず、事務所に連絡してください。</p>`;
+      <p class="warn" style="margin:4px 0 8px">⚠ 商品の現物に付いているバーコードを読んでください。読めない商品は箱に入れず、事務所に連絡してください。棚に無いときは、その商品の「棚に無い」を押してください。</p>`;
   let html = '';
   if (!sel.length) {
     html = `<div class="blk"><h2>注文ID</h2>${scanPo(true)}<p class="note">まだバーコードを読んでいません</p>
@@ -763,26 +767,34 @@ const SEND_URL = 'https://script.google.com/macros/s/AKfycbwCR6Y3rWF5pzhwpN8HlKL
 const SEND_KEY = 'bs-Qp4hyBakRIQz';
 async function sendData() {
   const todo = S.boxes.filter(b => !b.sent);
+  // 12/25：棚に無い分は、同じ納品先の最後の箱に付けて、マイナスの数で送る
+  const sh = Object.entries(S.short || {}).filter(([k]) => !(S.shSent || {})[k]).map(([k, n]) => { const [po, jan] = k.split('|'), p = DATA.find(d => d.po === po); return p && { k, po, jan, n, fc: p.fc, box: todo.filter(b => b.fc === p.fc).pop() }; }).filter(Boolean);
+  const lost = sh.filter(x => !x.box), shTxt = l => l.map(x => `<li>${esc(nameOf(x.jan) || x.jan)} ${x.n} 個（注文 ${esc(x.po)}）</li>`).join('');
+  const lostHtml = lost.length ? `<p style="color:#b00020;font-weight:700">次の「棚に無い」は、送る箱が無いので送れません。事務所に連絡してください。</p><ul style="margin:6px 0 0;padding-left:18px">${shTxt(lost)}</ul>` : '';
+  const left = [...new Set(todo.flatMap(b => b.lines.map(l => l.po)))].map(po => { const p = DATA.find(d => d.po === po); if (!p) return null; const c = packed(p.fc), n = p.items.reduce((t, i) => t + Math.max(0, i.qty - shortN(po, i.jan) - (c[po + '|' + i.jan] || 0)), 0); return n > 0 ? `${po}（あと ${n} 個）` : null; }).filter(Boolean);
   if (!todo.length) {
     $('#dlgTitle').textContent = '送るデータはありません';
-    $('#dlgBody').innerHTML = `<p>確定した送り状はすべて送信済みです（${S.boxes.length} 件）。</p>`;
+    $('#dlgBody').innerHTML = `<p>確定した送り状はすべて送信済みです（${S.boxes.length} 件）。</p>` + lostHtml;
     openDlg([['閉じる', ''], ['作業を終える', 'pri', finishWork]]); return;
   }
   $('#dlgTitle').textContent = `確定した送り状 ${todo.length} 件を送信しますか？`;
   $('#dlgBody').innerHTML = `<ul style="margin:6px 0 0;padding-left:18px">${todo.map(b => `<li>送り状 ${esc(b.ship)}（${esc(b.fc)}-${b.no}・${b.lines.reduce((t, l) => t + l.qty, 0)} 点）</li>`).join('')}</ul>
-    <p class="note">送信すると、出荷事前登録に使われます。送信した箱は開け直せません。</p>`;
-  openDlg([['やめる', ''], ['送信する', 'pri', async () => {
+    <p class="note">送信すると、出荷事前登録に使われます。送信した箱は開け直せません。</p>`
+    + (sh.length > lost.length ? `<p style="font-weight:700">棚に無いので注文から減らす商品</p><ul style="margin:6px 0 0;padding-left:18px">${shTxt(sh.filter(x => x.box))}</ul>` : '') + lostHtml
+    + (left.length ? `<p style="color:#b00020;font-weight:700">⚠ まだ入れていない商品がある注文：${left.map(esc).join('・')}<br>棚に無いときは、戻って「棚に無い」を押してください。</p>` : '');
+  openDlg([['やめる', ''], [left.length ? 'このまま送信する' : '送信する', left.length ? 'sec' : 'pri', async () => {
     if (!SEND_URL) { say('送信先がまだ設定されていません。電池屋の担当に連絡してください。', 'bad'); return; }
     const asin = j => { for (const p of DATA) for (const i of p.items) if (i.jan === j) return i.asin || ''; return ''; };
     const sendId = 'S' + Date.now().toString(36).toUpperCase();
     const body = { action: 'send', key: SEND_KEY, sendId, sentAt: new Date().toLocaleString('ja-JP'), dataName: DNAME || '',
-      boxes: todo.map(b => ({ fc: b.fc, label: `${b.fc}-${b.no}`, ship: b.ship, at: b.at, lines: b.lines.map(l => ({ po: l.po, jan: l.jan, asin: asin(l.jan), name: nameOf(l.jan) || '', qty: l.qty })) })) };
+      boxes: todo.map(b => ({ fc: b.fc, label: `${b.fc}-${b.no}`, ship: b.ship, at: b.at, lines: b.lines.map(l => ({ po: l.po, jan: l.jan, asin: asin(l.jan), name: nameOf(l.jan) || '', qty: l.qty }))
+        .concat(sh.filter(x => x.box === b).map(x => ({ po: x.po, jan: x.jan, asin: asin(x.jan), name: '【棚に無い】' + (nameOf(x.jan) || ''), qty: -x.n }))) })) };
     say('送信しています…');
     try {
       const r = await fetch(SEND_URL, { method: 'POST', body: JSON.stringify(body) });
       const j = await r.json();
       if (!j.ok) throw new Error(j.error || '受け付けられませんでした');
-      todo.forEach(b => b.sent = sendId); save(); render();
+      todo.forEach(b => b.sent = sendId); sh.filter(x => x.box).forEach(x => { (S.shSent ||= {})[x.k] = sendId; }); save(); render();
       if ((j.skipped || []).length) { $('#dlgTitle').textContent = '同じ送り状がもう送られています'; $('#dlgBody').innerHTML = `<p style="color:#b00020;font-weight:700">送り状 ${j.skipped.map(esc).join('・')} は、前に送られた記録があります。ほかの端末で使った送り状でないか、事務所に連絡してください。</p>`; openDlg([['閉じる', 'pri']]); return; }
       say(`送信しました（送り状 ${todo.length} 件）。`, 'good');
       finishWork();
@@ -849,6 +861,7 @@ function openBox(raw) {
   if ((S.bxs ||= {})[f] !== m[0]) {      // 別の日の箱：前の照合・確定と、送信済みの箱の記録を引き継がない（箱の番号も1から）
     for (const o of [S.ver, S.done ||= {}]) for (const k of Object.keys(o)) if (k.startsWith(f + '|')) delete o[k];
     S.boxes = S.boxes.filter(b => !(b.fc === f && b.sent && b.bx !== m[0])); S.bxs[f] = m[0];
+    for (const o of [S.short ||= {}, S.shSent ||= {}]) for (const k of Object.keys(o)) if (ps.some(p => k.startsWith(p.po + '|'))) delete o[k];
   }
   S.fc = f; S.pos = ps.map(p => p.po); S.all = false; S.bx = m[0]; addMode = false;
   const left = needs(S.fc).reduce((t, r) => t + Math.max(0, r.need - (packed(S.fc)[r.po + '|' + r.jan] || 0)), 0);
@@ -965,6 +978,16 @@ $('#flow').addEventListener('click', e => {
   }
   else if (b.dataset.act === 'fix') { S.done[fc + '|' + k] = true; say(`${r.name} を確定しました。`, 'good'); }
   else if (b.dataset.act === 'unfix') { delete S.done[fc + '|' + k]; say(`${r.name} の確定を取り消しました。`); }
+  else if (b.dataset.act === 'unshort') { delete S.short[k]; delete S.done[fc + '|' + k]; say(`${r.name} の「棚に無い」を取り消しました。`); }
+  else if (b.dataset.act === 'short') {
+    const n = r.need - total(); if (n <= 0) return;
+    const zero = !needs(fc).some(x => x.po === po && (x.jan === jan ? total() : x.need) > 0);
+    $('#dlgTitle').textContent = `${r.name}：棚に無い ${n} 個`;
+    $('#dlgBody').innerHTML = `<p>必要 ${r.need} 個・入れた ${total()} 個</p><p><b>${n} 個は送らず、Amazon の注文から減らします。</b></p>
+      <p style="color:#b00020;font-weight:700">棚をもう一度見て、本当に無いときだけ押してください。次の箱に入れる分があるときは押さないでください。</p>${zero ? `<p style="color:#b00020;font-weight:700">注文 ${esc(po)} は、送る商品が1つも無くなります。この注文は取り消さず、事務所が確認します。</p>` : ''}`;
+    openDlg([['やめる', ''], [`${n} 個は棚に無い`, 'pri', () => { (S.short ||= {})[k] = n; save(); render(); say(`${r.name}：棚に無い ${n} 個 を記録しました。`, 'good'); }]]);
+    return;
+  }
   save(); render();
 });
 onFile('#ship', onShip);
