@@ -75,7 +75,7 @@ button:disabled{opacity:.4}
 </style>
 <header><div class="wrap">
   <div style="flex-basis:100%"><span class="tab">Haco-Logi PO</span> <label class="btn" style="display:inline-flex;align-items:center;min-height:36px;padding:0 12px;border-radius:8px;cursor:pointer;border:1px solid var(--rule);font-size:14px;margin-left:8px">データを読み込む<input id="dataFile" type="file" accept=".json,application/json" hidden></label> <span id="dataName" class="note"></span></div>
-  <p class="note" style="margin:0;width:100%">版 12/25-3</p>
+  <p class="note" style="margin:0;width:100%">版 12/25-4</p>
   <div class="start" hidden>
     <form class="fcbar" id="poForm">
       <input id="poIn" type="hidden"><datalist id="poList"></datalist>
@@ -824,19 +824,19 @@ const SEND_KEY = 'bs-Qp4hyBakRIQz';
 async function sendData() {
   const todo = S.boxes.filter(b => !b.sent);
   // 12/25：棚に無い分は、同じ納品先の最後の箱に付けて、マイナスの数で送る
-  const sh = Object.entries(S.short || {}).filter(([k]) => !(S.shSent || {})[k]).map(([k, n]) => { const [po, jan] = k.split('|'), p = DATA.find(d => d.po === po); return p && { k, po, jan, n, fc: p.fc, box: todo.filter(b => b.fc === p.fc).pop() }; }).filter(Boolean);
+  const sh = Object.entries(S.short || {}).filter(([k]) => !(S.shSent || {})[k]).map(([k, n]) => { const [po, jan] = k.split('|'), p = DATA.find(d => d.po === po); return p && { k, po, jan, n, fc: p.fc, box: LATE && p.boxkey ? { late: p } : todo.filter(b => b.fc === p.fc).pop() }; }).filter(Boolean);
   const lost = sh.filter(x => !x.box), shTxt = l => l.map(x => `<li>${esc(nameOf(x.jan) || x.jan)} ${x.n} 個（注文 ${esc(x.po)}）</li>`).join('');
   const lostHtml = lost.length ? `<p style="color:#b00020;font-weight:700">次の「棚に無い」は、送る箱が無いので送れません。事務所に連絡してください。</p><ul style="margin:6px 0 0;padding-left:18px">${shTxt(lost)}</ul>` : '';
   const left = [...new Set(todo.flatMap(b => b.lines.map(l => l.po)))].map(po => { const p = DATA.find(d => d.po === po); if (!p) return null; const c = packed(p.fc), n = p.items.reduce((t, i) => t + Math.max(0, i.qty - shortN(po, i.jan) - (c[po + '|' + i.jan] || 0)), 0); return n > 0 ? `${po}（あと ${n} 個）` : null; }).filter(Boolean);
   const lt = LATE, open_ = Object.keys(S.open).filter(f => fcs[f] && (S.open[f] || []).length), rest = lt ? restBx() : [];
   if (lt && open_.length) { $('#dlgTitle').textContent = 'まだ終わっていない箱があります'; $('#dlgBody').innerHTML = `<p>${open_.map(esc).join('・')} の箱に商品が入ったままです。「この箱は終わり」を押してください。</p>`; openDlg([['戻る', 'pri']]); return; }
-  if (!todo.length) {
+  if (!todo.length && !(lt && sh.some(x => x.box))) {
     $('#dlgTitle').textContent = lt ? '知らせる箱がありません' : '送るデータはありません';
     $('#dlgBody').innerHTML = (lt ? `<p>終わった箱はすべて事務所に連絡済みです（${S.boxes.length} 箱）。</p>` : `<p>確定した送り状はすべて送信済みです（${S.boxes.length} 件）。</p>`) + lostHtml;
     openDlg([['閉じる', ''], ['作業を終える', 'pri', finishWork]]); return;
   }
   const pcs = b => b.lines.reduce((t, l) => t + l.qty, 0);
-  $('#dlgTitle').textContent = lt ? `${todo.length} 箱の梱包が終わったと知らせますか？` : `確定した送り状 ${todo.length} 件を送信しますか？`;
+  $('#dlgTitle').textContent = lt ? (todo.length ? `${todo.length} 箱の梱包が終わったと知らせますか？` : '「棚に無い」だけを知らせますか？') : `確定した送り状 ${todo.length} 件を送信しますか？`;
   $('#dlgBody').innerHTML = `<ul style="margin:6px 0 0;padding-left:18px">${todo.map(b => lt ? `<li><b>${esc(b.fc)}-${b.no}</b>（${pcs(b)} 個）</li>` : `<li>送り状 ${esc(b.ship)}（${esc(b.fc)}-${b.no}・${pcs(b)} 点）</li>`).join('')}</ul>
     <p class="note">${lt ? '段ボールに書いた番号と、箱の数が合っているか見てください。知らせると、事務所に送り状と Amazon のラベルが届きます。知らせた箱は開け直せません。' : '送信すると、出荷事前登録に使われます。送信した箱は開け直せません。'}</p>`
     + (rest.length ? `<p style="color:#b00020;font-weight:700">⚠ まだ全部入れていない納品先：${rest.map(esc).join('・')}</p>` : '')
@@ -849,23 +849,32 @@ async function sendData() {
     const body = { action: 'send', key: SEND_KEY, sendId, sentAt: new Date().toLocaleString('ja-JP'), dataName: DNAME || '',
       boxes: todo.map(b => ({ fc: b.fc, label: `${b.fc}-${b.no}`, ship: b.ship, at: b.at, lines: b.lines.map(l => ({ po: l.po, jan: l.jan, asin: asin(l.jan), name: nameOf(l.jan) || '', qty: l.qty }))
         .concat(sh.filter(x => x.box === b).map(x => ({ po: x.po, jan: x.jan, asin: asin(x.jan), name: '【棚に無い】' + (nameOf(x.jan) || ''), qty: -x.n }))) })) };
+    // 12/25：梱包のあとに送り状を出す流れでは、棚に無い分は箱に付けず、納品先ごとに別の番号（50〜99）で送る
+    const shFc = {}; if (lt) sh.filter(x => x.box).forEach(x => (shFc[x.fc] ||= []).push(x));
+    const shShip = Object.entries(shFc).map(([f, l]) => { const id = l[0].box.late.boxkey.replace(/\D/g, '') + String(50 + Math.floor(Math.random() * 50)); body.boxes.push({ fc: f, label: f + '-棚に無い', ship: id, at: new Date().toLocaleString('ja-JP'), lines: l.map(x => ({ po: x.po, jan: x.jan, asin: asin(x.jan), name: '【棚に無い】' + (nameOf(x.jan) || ''), qty: -x.n })) }); return [id, l]; });
     say('送信しています…');
     try {
       const r = await fetch(SEND_URL, { method: 'POST', body: JSON.stringify(body) });
       const j = await r.json();
       if (!j.ok) throw new Error(j.error || '受け付けられませんでした');
-      todo.forEach(b => b.sent = sendId); sh.filter(x => x.box).forEach(x => { (S.shSent ||= {})[x.k] = sendId; }); save(); render();
+      if (lt) {      // 前に返事が届かなかった箱（maybe）は、中身を変えていないので、受け付け済みでよい
+        j.skipped = (j.skipped || []).filter(n => !todo.some(b => b.ship === n && b.maybe));
+        const again = shShip.filter(([id]) => j.skipped.includes(id)); j.skipped = j.skipped.filter(n => !again.some(([id]) => id === n)); const no = new Set(again.flatMap(([, l]) => l.map(x => x.k)));
+        todo.forEach(b => { b.sent = sendId; delete b.maybe; }); sh.filter(x => x.box && !no.has(x.k)).forEach(x => { (S.shSent ||= {})[x.k] = sendId; }); save(); render();
+        if (again.length) { say('「棚に無い」が届きませんでした。もう一度「梱包が全部終わりました」を押してください。', 'bad'); return; }
+      } else { todo.forEach(b => b.sent = sendId); sh.filter(x => x.box).forEach(x => { (S.shSent ||= {})[x.k] = sendId; }); save(); render(); }
       if ((j.skipped || []).length) { $('#dlgTitle').textContent = lt ? '同じ番号の箱がもう知らせてあります' : '同じ送り状がもう送られています'; $('#dlgBody').innerHTML = `<p style="color:#b00020;font-weight:700">${lt ? '箱 ' + todo.filter(b => j.skipped.includes(b.ship)).map(b => esc(b.fc) + '-' + b.no).join('・') + ' は、ほかの端末などで先に知らせた記録があります。この箱の中身は届いていません。' : '送り状 ' + j.skipped.map(esc).join('・') + ' は、前に送られた記録があります。ほかの端末で使った送り状でないか、'}事務所に連絡してください。</p>`; openDlg([['閉じる', 'pri']]); return; }
       say(lt ? `事務所に知らせました（${todo.length} 箱）。` : `送信しました（送り状 ${todo.length} 件）。`, 'good');
       if (lt) lateDone(todo.length); else finishWork();
     } catch (e) {
+      if (lt) { todo.forEach(b => b.maybe = true); save(); render(); }
       say('送信できませんでした（' + (e.message || e) + '）。電波のよい所でもう一度「' + $('#finish').textContent + '」を押してください。', 'bad');
     }
   }]]);
 }
 function lateDone(n) {
   delete S.bx; S.pos = []; S.all = false; addMode = false; save(); render();
-  $('#dlgTitle').textContent = `事務所に知らせました（${n} 箱）`;
+  $('#dlgTitle').textContent = n ? `事務所に知らせました（${n} 箱）` : '「棚に無い」を事務所に知らせました';
   $('#dlgBody').innerHTML = '<p>箱は<b>まだヤマトに出さず</b>、1か所に集めて待ってください。</p><p>事務所から、1箱1枚の紙（送り状と Amazon のラベル）が届きます。段ボールの番号と同じ番号の紙を貼ってください。</p><p>貼り終わったら、この画面を開き直して「貼ったラベルを確かめる」を押してください。</p>';
   openDlg([['閉じる', 'pri']]);
 }
@@ -1115,6 +1124,7 @@ $('#cards').addEventListener('click', e => {
   const b = e.target.closest('button[data-a=reopen]'); if (!b) return;
   const no = +b.dataset.no, fc = S.fc;
   const box = S.boxes.find(x => x.fc === fc && x.no === no); if (!box) return;
+  if (box.maybe) { say('この箱は事務所に届いているかもしれないので、開け直せません。もう一度「梱包が全部終わりました」を押してください。中身が違うときは事務所に連絡してください。', 'bad'); return; }
   if (box.late && S.boxes.some(x => x.fc === fc && x.no > no)) { say(`${fc} は、番号の大きい箱から順に開け直してください（段ボールの番号がずれないように）。`, 'bad'); return; }
   $('#dlgTitle').textContent = `箱 ${fc}-${no} を開け直しますか？`;
   $('#dlgBody').innerHTML = '<p>中身を作業中の箱に戻し、送り状の紐づけを外します。後ろの箱の番号は詰め直します。</p>';
