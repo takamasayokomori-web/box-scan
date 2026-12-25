@@ -75,11 +75,11 @@ button:disabled{opacity:.4}
 </style>
 <header><div class="wrap">
   <div style="flex-basis:100%"><span class="tab">Haco-Logi PO</span> <label class="btn" style="display:inline-flex;align-items:center;min-height:36px;padding:0 12px;border-radius:8px;cursor:pointer;border:1px solid var(--rule);font-size:14px;margin-left:8px">データを読み込む<input id="dataFile" type="file" accept=".json,application/json" hidden></label> <span id="dataName" class="note"></span></div>
-  <p class="note" style="margin:0;width:100%">版 12/14-50</p>
+  <p class="note" style="margin:0;width:100%">版 12/25-1</p>
   <div class="start" hidden>
     <form class="fcbar" id="poForm">
       <input id="poIn" type="hidden"><datalist id="poList"></datalist>
-      <button class="pri" type="button" id="poLive" style="min-height:56px;font-size:17px;padding:0 20px">ピッキングリスト左上のバーコードを読む</button>
+      <button class="pri" type="button" id="poLive" style="min-height:56px;font-size:17px;padding:0 20px">伝票のバーコードを読む</button>
     </form>
     <div id="fcPos"></div>
     <div class="fcnow" id="fcRow"><span class="note">納品先</span><b id="fcBig"></b></div>
@@ -149,13 +149,10 @@ ul.lines li{display:flex;gap:10px;align-items:center;padding:10px 0;border-top:1
       <label class="sec" hidden>写真で1点照合<input id="single" type="file" accept="image/*" capture="environment" hidden></label>
       <button id="shipLive" type="button" class="pri" style="grid-column:1/-1;min-height:64px;border-radius:10px;font-size:18px">送り状のバーコードを読む</button>
     </div>
-    <form class="manual" id="manualForm" hidden>
-      <input id="manual" inputmode="numeric" autocomplete="off" placeholder="JANで照合（スキャナー可）" aria-label="JANを入力">
-      <button class="sec" type="submit">追加</button>
-    </form>
     <div id="status" role="status" aria-live="polite"></div>
     <ul class="lines" id="curLines" hidden></ul>
     <label class="btn sec" hidden style="display:flex;align-items:center;justify-content:center;border-radius:8px;cursor:pointer;width:100%;margin-top:8px;min-height:44px;border:1px solid var(--rule)">写真で送り状を読む<input id="ship" type="file" accept="image/*" capture="environment" hidden></label>
+    <button id="moreBox" type="button" class="sec" hidden style="width:100%;margin-top:10px;min-height:56px;border-radius:10px;font-size:17px">箱を増やす（送り状をもう1枚出す）</button>
     <button id="shipManual" type="button" hidden style="width:100%;margin-top:8px">送り状番号を手で入れて確定</button>
   </div>
 </section>
@@ -392,7 +389,8 @@ function verifyJan(jan) {
   if (!rows.length) { say(`${jan} はこの納品先の発注にありません（違う商品の可能性）。`, 'bad'); return false; }
   S.ver[fc + '|' + jan] = true; save(); render();
   // 読んだ商品の欄を開いて目立たせる → そこで 全部／数を入力／＋− → 確定
-  const el = document.querySelector(`.pitem[data-jan="${CSS.escape(jan)}"]`);
+  const els = [...document.querySelectorAll(`.pitem[data-jan="${CSS.escape(jan)}"]`)], el = els.find(x => !x.classList.contains('fin')) || els[0];
+  if (el && el.closest('details')) el.closest('details').open = true;
   if (el) { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); el.classList.add('hit'); setTimeout(() => el.classList.remove('hit'), 1500); }
   say(`${rows[0].name}：数を選んで「確定」を押してください。`, 'good'); return true;
 }
@@ -415,7 +413,7 @@ function render() {
     : S.all ? '<p class="note">注文番号 ' + fcs[fc].map(p => esc(p.po)).join('・') + '</p>' : '<p class="note">まだバーコードを読んでいません</p>';
   document.querySelectorAll('[data-delpo]').forEach(b => b.onclick = () => delPo(b.dataset.delpo));
   const ap = $('#allPo'); if (ap) ap.onclick = () => { S.pos = []; S.all = true; addMode = false; save(); render(); say(''); };
-  const ad = $('#addPo'); if (ad) ad.onclick = () => { addMode = true; $('#poIn').value = ''; say('追加するピッキングリスト左上のバーコードを読んでください。', 'good'); $('#poLive').click(); };
+  const ad = $('#addPo'); if (ad) ad.onclick = () => { addMode = true; $('#poIn').value = ''; say('追加する伝票のバーコードを読んでください。', 'good'); $('#poLive').click(); };
   const sib = fcList.filter(f => f !== fc && f.slice(0, 3) === fc.slice(0, 3)).sort();
   $('#fcWarn').textContent = '';
   const nextNo = S.boxes.filter(b => b.fc === fc).length + 1;
@@ -437,6 +435,8 @@ function render() {
   $('#addPo2').disabled = !(S.pos.length || S.all) || packed_ || !!unfixed;
   $('#shipLive').disabled = !packed_;
   $('#packState').textContent = !n ? '' : packed_ ? '梱包完了。次は下の「送り状」へ。' : unfixed ? `上の商品で「確定」を押していないものが ${unfixed} 件あります。` : '入れ終わったら「梱包完了」→ 送り状のバーコード。別のリストも同じ箱に入れるときは「同梱追加」。';
+  if (S.bx && n && !packed_ && !unfixed) $('#packState').textContent = '全部入れたら「梱包完了」。入りきらないときも、入れた分で「梱包完了」→ 送り状を読んでから「箱を増やす」。';
+  $('#moreBox').hidden = !S.bx; $('#moreBox').textContent = S.mj && S.mj.bx === S.bx ? '増やした送り状を見る・印刷する' : '箱を増やす（送り状をもう1枚出す）';
   $('#curLines').innerHTML = cur.length ? cur.map((l, i) => `<li>
       <div class="nm"><b>${esc(nameOf(l.jan) || l.jan)}</b><span>${esc(l.jan)} ／ PO ${esc(l.po)}</span></div>
       <button type="button" class="sm" data-a="minus" data-i="${i}" aria-label="1個減らす">−</button>
@@ -460,17 +460,17 @@ function render() {
     const ok = S.ver[fc + '|' + r.jan];
     return `<div class="pitem ${fixed ? 'fin' : ok ? 'open' : ''}" data-jan="${esc(r.jan)}">
       <div class="phead"><span class="pnm">${esc(r.name)}</span><span class="pneed">${r.need}個</span></div>
-      <span class="pjan">${esc(r.jan)}${ok && !fixed ? ' <span class="vf">✓ バーコード照合済</span>' : ''}</span>
+      <span class="pjan">${esc(r.jan)}${fixed ? '' : ok ? ' <span class="vf">✓ バーコード照合済</span>' : ' <span class="nv">商品のバーコードを読んでください</span>'}</span>
       <div class="pact">${st}
         ${fixed ? `<button type="button" class="sm" data-act="unfix" data-k="${esc(k)}">確定を取消</button>` : `
         <span class="step">
           <button type="button" class="sec sq" data-act="minus" data-k="${esc(k)}" aria-label="1個減らす" ${inBox ? '' : 'disabled'}>−</button>
-          <button type="button" class="qnum ${g > r.need ? 'over' : g === r.need ? 'ok' : ''}" data-act="num" data-k="${esc(k)}" aria-label="数を入力">${g}</button>
-          <button type="button" class="sec sq" data-act="plus" data-k="${esc(k)}" aria-label="1個増やす">＋</button>
+          <button type="button" class="qnum ${g > r.need ? 'over' : g === r.need ? 'ok' : ''}" data-act="num" data-k="${esc(k)}" aria-label="数を入力" ${ok ? '' : 'disabled'}>${g}</button>
+          <button type="button" class="sec sq" data-act="plus" data-k="${esc(k)}" aria-label="1個増やす" ${ok ? '' : 'disabled'}>＋</button>
           <span class="of">/ ${r.need}個</span>
         </span>
-        <button type="button" class="sec" data-act="all" data-k="${esc(k)}" ${g >= r.need ? 'disabled' : ''}>全部</button>
-        <button type="button" class="sec" data-act="num" data-k="${esc(k)}">数を入力</button>
+        <button type="button" class="sec" data-act="all" data-k="${esc(k)}" ${g >= r.need || !ok ? 'disabled' : ''}>全部</button>
+        <button type="button" class="sec" data-act="num" data-k="${esc(k)}" ${ok ? '' : 'disabled'}>数を入力</button>
         <button type="button" class="pri" data-act="fix" data-k="${esc(k)}" ${inBox > 0 ? '' : 'disabled'}>確定</button>`}
       </div></div>`;
   };
@@ -480,17 +480,20 @@ function render() {
   const readTbl = x => `<table class="readlist"><tr><th>読んだバーコード</th><td>${esc(slipOf(x))}</td>
       <td rowspan="2"><button type="button" class="sm" data-delpo="${esc(x)}" aria-label="${esc(x)} を取り消す" style="color:#b00020">×取消</button></td></tr>
       <tr><th>注文番号</th><td>${esc(x)}</td></tr><tr class="grp"><th>納品先</th><td colspan="2">${esc(fc)}</td></tr></table>`;
-  const scanPo = (pri) => `<button type="button" class="${pri ? 'pri' : 'sec'} bigbtn" data-do="po">ピッキングリスト左上のバーコードを読む</button>`;
+  const scanPo = (pri) => `<button type="button" class="${pri ? 'pri' : 'sec'} bigbtn" data-do="po">伝票のバーコードを読む</button>`;
   const packBox = () => `<h2>梱包 <span class="note" style="font:400 14px Inter,sans-serif">${n ? n + ' 点' : 'まだ何も入っていません'}</span></h2>
-      <div class="packbar"><button type="button" class="${cls('#addPo2')}" data-do="add" ${dis($('#addPo2').disabled)}>＋ 同梱追加</button>
+      <div class="packbar">${S.bx ? '' : `<button type="button" class="${cls('#addPo2')}" data-do="add" ${dis($('#addPo2').disabled)}>＋ 同梱追加</button>`}
       <button type="button" class="${cls('#packOk')}" data-do="pack" ${dis($('#packOk').disabled)}>${esc($('#packOk').textContent)}</button></div>
       <p class="note" style="margin:8px 0 0">${esc($('#packState').textContent)}</p>`;
   const prodTop = () => `<button type="button" class="${cls('#prodLive')} bigbtn" data-do="prod" ${dis($('#prodLive').disabled)}>商品のバーコードを読む</button>
-      <p class="warn" style="margin:4px 0 8px">⚠ 箱に入れる前に、商品のバーコード（JAN）がリストと合っているか確認してください。</p>`;
+      <p class="warn" style="margin:4px 0 8px">⚠ 商品の現物に付いているバーコードを読んでください。読めない商品は箱に入れず、事務所に連絡してください。</p>`;
   let html = '';
   if (!sel.length) {
     html = `<div class="blk"><h2>注文ID</h2>${scanPo(true)}<p class="note">まだバーコードを読んでいません</p>
       <h2>商品</h2>${prodTop()}<p class="note">注文IDを読むと、ここに商品が出ます。</p>${packBox()}</div>`;
+  } else if (S.bx) {
+    html = `<div class="blk"><span class="blkno">箱 ${esc(fc)}</span><h2>この箱に入れる商品</h2><p class="note">注文 ${sel.length} 件・${need} 個（残り ${need - got} 個）</p>${prodTop()}
+      ${sel.map(x => `<p class="note" style="margin:12px 0 2px;font-weight:700">注文番号 ${esc(x)}</p><div class="plist">${rows.filter(r => r.po === x).map(itemHtml).join('')}</div>`).join('')}${packBox()}</div>`;
   } else {
     html = sel.map((x, i) => {
       const last = i === sel.length - 1, active = last && !addMode;
@@ -597,7 +600,9 @@ async function readFile(file, formats, max) {
   }
   return formats === PRODUCT ? out.filter(t => /^\d{8,14}$/.test(t)) : out;
 }
-const PRODUCT = ['EAN-13', 'EAN-8', 'UPC-A', 'UPC-E', 'Code39'];  // Code39：エアロジのピッキングリストの JAN バーコード
+// 12/25 横森さん：照合は現物のバーコードだけ（ベンダーの商品は必ずバーコード付き）。Code39＝ピッキングリストの印刷は通さない
+const PRODUCT = ['EAN-13', 'EAN-8', 'UPC-A', 'UPC-E'];
+const janKey = t => String(t).replace(/\D/g, '').padStart(13, '0');   // UPC（12桁）は頭に0を付けて比べる
 const SHIPF = ['Codabar', 'Code128', 'ITF', 'Code39', 'QRCode'];
 
 // まとめて読む → 確認ダイアログ
@@ -633,6 +638,10 @@ async function onProducts(file, single) {
   }]]);
 }
 
+function openDlg0(btns) {      // 開いたままボタンだけ替える
+  $('#dlgBtns').innerHTML = btns.map((b, i) => `<button type="button" class="${b[1]}" data-k="${i}">${esc(b[0])}</button>`).join('');
+  $('#dlgBtns').onclick = e => { const b = e.target.closest('button[data-k]'); if (!b) return; $('#dlg').close(); const f = btns[+b.dataset.k][2]; if (f) f(); };
+}
 function openDlg(btns) {
   $('#dlgBtns').innerHTML = btns.map((b, i) => `<button type="button" class="${b[1]}" data-k="${i}">${esc(b[0])}</button>`).join('');
   $('#dlgBtns').onclick = e => { const b = e.target.closest('button[data-k]'); if (!b) return; $('#dlg').close(); const f = btns[+b.dataset.k][2]; if (f) f(); };
@@ -651,23 +660,82 @@ function normShip(t) {
 }
 function packSig(fc) { return JSON.stringify((S.open[fc] || []).map(l => [l.po, l.jan, l.qty]).sort()); }
 function packOk(fc) { return !!(S.pack && S.pack[fc] && (S.open[fc] || []).length && S.pack[fc] === packSig(fc)); }
+function shipFc(no) { const p = DATA.find(d => d.ship === no); return p ? p.fc : (S.xl || {})[no] || ''; }
 function closeBox(ship) {
   if (!packOk(S.fc)) { say('先に「梱包完了」を押してください。', 'bad'); return; }
   const fc = S.fc, cur = S.open[fc] || [];
   if (!cur.length) { say('箱が空です。先に商品を入れてください。', 'bad'); return; }
   if (S.boxes.some(b => b.ship === ship)) { say('この送り状はもう使われています。別の送り状を使ってください。', 'bad'); return; }
+  const own = shipFc(ship);
+  if (own && own !== fc) { say(`この送り状は ${own} の箱の分です。${fc} の箱の送り状を読んでください。`, 'bad'); return; }
+  const strange = !own && fcs[fc].some(p => p.ship);      // 伝票に印刷した番号でも、増やした番号でもない
   const bad = !yamatoOk(ship);
   const no = S.boxes.filter(b => b.fc === fc).length + 1, n = cur.reduce((t, l) => t + l.qty, 0);
   // 12/14：読んだらすぐ確定せず、中身と送り状を見せて「確定する」を押してもらう
   $('#dlgTitle').textContent = `送り状 ${ship} で確定しますか？`;
-  $('#dlgBody').innerHTML = `<p>送り状 <b>${esc(ship)}</b>（箱に書く番号 ${esc(fc)}-${no}）${bad ? '<br><span style="color:#b00020;font-weight:600">ヤマトの送り状番号の形（12桁）に合いません。番号を確かめてください。</span>' : ''}</p>
+  $('#dlgBody').innerHTML = `<p>送り状 <b>${esc(ship)}</b>（箱に書く番号 ${esc(fc)}-${no}）${bad ? '<br><span style="color:#b00020;font-weight:600">ヤマトの送り状番号の形（12桁）に合いません。番号を確かめてください。</span>' : ''}${strange ? '<br><span style="color:#b00020;font-weight:600">この箱の伝票の送り状番号と違います。貼ってある送り状を確かめてください。</span>' : ''}</p>
     <p class="note">中身 ${n} 点（注文番号 ${esc([...new Set(cur.map(l => l.po))].join('・'))}）</p>
     <ul style="margin:6px 0 0;padding-left:18px">${cur.map(l => `<li>${esc(nameOf(l.jan) || l.jan)} × ${l.qty}</li>`).join('')}</ul>`;
   openDlg([['やめる', '', () => say('確定をやめました。', 'bad')], ['確定する', 'pri', () => {
-    S.boxes.push({ fc, no, ship, lines: cur, at: new Date().toLocaleString('ja-JP') });
+    S.boxes.push({ fc, no, ship, bx: S.bx || '', lines: cur, at: new Date().toLocaleString('ja-JP') });
     S.open[fc] = []; if (S.pack) delete S.pack[fc];
+    const c = packed(fc);      // まだ残っている商品は、次の箱でもう一度「確定」できるように戻す
+    for (const r of needs(fc)) if ((c[r.po + '|' + r.jan] || 0) < r.need) delete (S.done || {})[fc + '|' + r.po + '|' + r.jan];
     save(); render(); afterClose(fc, no, ship);
   }]]);
+}
+// 12/25 横森さん：箱が足りないとき、同じ送り先の送り状を新しい番号で1枚出す（1枚20円・取り消し不可）。受け口と PC の処理は送り状変更と共通
+const mb = { rk: null };
+async function mbApi(body, ms) {
+  if (!mb.rk) { const k = localStorage.getItem('box-key'); if (!k) throw new Error('合言葉付きのリンクから一度開いてください');
+    const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('haco-logi-read:' + k)); mb.rk = [...new Uint8Array(h)].map(x => x.toString(16).padStart(2, '0')).join(''); }
+  const ac = new AbortController(), t = setTimeout(() => ac.abort(), ms || 25000);
+  try {
+    const j = await (await fetch(SEND_URL, { method: 'POST', body: JSON.stringify(Object.assign({ rk: mb.rk }, body)), signal: ac.signal })).json();
+    if (!j.ok) throw new Error(j.error === 'pc' ? '事務所の PC が止まっています。事務所に連絡してください' : j.error === 'busy' ? '混み合っています。少し待ってもう一度押してください' : (j.error || '受け口のエラー'));
+    return j;
+  } finally { clearTimeout(t); }
+}
+function moreBox() {
+  if (!S.bx) return;
+  if (S.mj && S.mj.bx === S.bx) { mbShow(); return; }
+  const p = DATA.find(d => d.box === S.bx); if (!p || !p.boxkey) { say('この箱は増やせません。事務所に連絡してください。', 'bad'); return; }
+  if ((S.open[S.fc] || []).length) { say('今の箱に入れた商品を「梱包完了」→ 送り状を読んで確定してから、箱を増やしてください。', 'bad'); return; }
+  const rid = 'BX' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8), bx = S.bx, fc = S.fc;
+  $('#dlgTitle').textContent = `${fc} の箱を増やしますか？`;
+  $('#dlgBody').innerHTML = `<p>${esc(fc)} あての送り状を、<b>新しい番号で1枚</b>出します。</p><p style="color:#b00020;font-weight:700">出したあとは取り消せません。本当に箱が足りないときだけ押してください。</p>`;
+  openDlg([['やめる', ''], ['1枚出す', 'pri', async () => {
+    say('送り状を頼んでいます…');
+    for (let k = 0; k < 3; k++) {      // 電波が切れたときは同じ番号（rid）で頼み直す。受け口が二重を止める
+      try { const j = await mbApi({ action: 'rl_request', order: p.boxkey, op: 'add', kind: 'taq', count: 1, rid }); S.mj = { id: j.job.id, bx, fc }; save(); render(); mbShow(); return; }
+      catch (e) { if (k === 2 || !/abort|fetch|network|load/i.test((e.name || '') + e.message)) { say('頼めませんでした（' + e.message + '）', 'bad'); return; } await new Promise(r => setTimeout(r, 3000)); }
+    }
+  }]]);
+}
+async function mbShow() {
+  const mj = S.mj; if (!mj) return;
+  $('#dlgTitle').textContent = `${mj.fc} の増やした送り状`; $('#dlgBody').innerHTML = '<p id="mbMsg">事務所の PC が作っています（1〜2分）。このままお待ちください。</p>';
+  openDlg([['閉じる', '']]);
+  let job = null;
+  for (let k = 0; k < 150 && $('#dlg').open && $('#mbMsg'); k++) {
+    try { job = (await mbApi({ action: 'rl_status', id: mj.id })).job; } catch (e) {}
+    if (job && /^(完了|できません|失敗)$/.test(job.state)) break;
+    if (job && job.msg && $('#mbMsg')) $('#mbMsg').textContent = job.msg;
+    await new Promise(r => setTimeout(r, 4000));
+  }
+  if (!$('#mbMsg') || !$('#dlg').open) return;
+  if (!job || job.state !== '完了') {
+    if (job && /^(できません|失敗)$/.test(job.state)) { delete S.mj; save(); render(); }
+    $('#mbMsg').innerHTML = `<b style="color:#b00020">${esc((job && job.msg) || 'まだできていません。少し待って「増やした送り状を見る」を押してください。')}</b>`; return;
+  }
+  const no = job.nos[0]; S.xl ||= {}; S.xl[no] = mj.fc; save();
+  let url = '';
+  try { const j = await mbApi({ action: 'rl_pdf', id: mj.id }, 60000); url = URL.createObjectURL(new Blob([Uint8Array.from(atob(j.data), c => c.charCodeAt(0))], { type: 'application/pdf' })); }
+  catch (e) { if ($('#mbMsg')) $('#mbMsg').textContent = '送り状の PDF を読めません（' + e.message + '）。番号は ' + no + ' です。事務所に連絡してください。'; return; }
+  if (!$('#mbMsg') || !$('#dlg').open) return;
+  $('#dlgBody').innerHTML = `<p id="mbMsg">送り状 <b>${esc(no)}</b> ができました。</p><p>① 下のボタンで開いて印刷<br>② 残りの商品を次の箱に入れる<br>③ この送り状を貼って、読み取る</p>
+    <a class="btn pri" id="mbPdf" href="${url}" target="_blank" rel="noopener" style="display:flex;align-items:center;justify-content:center;min-height:56px;border-radius:10px;text-decoration:none;font-size:18px">送り状を開いて印刷する</a>`;
+  openDlg0([['まだ使う', ''], ['印刷できた', 'pri', () => { delete S.mj; save(); render(); say(`次の箱に商品を入れてください（送り状 ${no}）。`, 'good'); }]]);
 }
 // 確定のあと：次に何をするかを選んでもらう
 function afterClose(fc, no, ship) {
@@ -684,10 +752,10 @@ function afterClose(fc, no, ship) {
   $('#dlgBody').innerHTML = howTo + (left > 0
     ? `<p>表示中のPOにまだ <b>${left} 点</b> 残っています。続けて次の箱（${fc}-${no + 1}）に詰めますか？</p>`
     : `<p>表示中のPOは<b>すべて箱詰めが終わりました</b>。</p>
-       <p>・まだピッキングリストが残っている → 「次のリストを読む」<br>・もうピッキングリストが無い → 「作業を終える」</p>`);
-  const nextPo = () => { S.pos = []; S.all = false; addMode = false; save(); render(); say('次のピッキングリスト左上のバーコードを読んでください。', 'good'); $('#poIn').focus(); };
+       <p>・まだ伝票が残っている → 「次の伝票を読む」<br>・もう伝票が無い → 「作業を終える」</p>`);
+  const nextPo = () => { delete S.bx; S.pos = []; S.all = false; addMode = false; save(); render(); say('次の伝票のバーコードを読んでください。', 'good'); $('#poIn').focus(); };
   const sameBox = () => { say(`次の箱 ${fc}-${no + 1} に商品を入れてください。`, 'good'); };
-  openDlg(left > 0 ? [['新しいリストを読む', 'sec', nextPo], ['続けて次の箱を詰める', 'pri', sameBox]] : [['データ送信して終える', 'sec', sendData], ['次のリストを読む', 'pri', nextPo]]);
+  openDlg(left > 0 && S.bx ? [['次の伝票を読む', 'sec', nextPo], ['箱を増やす', 'pri', () => setTimeout(moreBox, 50)]] : left > 0 ? [['新しいリストを読む', 'sec', nextPo], ['続けて次の箱を詰める', 'pri', sameBox]] : [['データ送信して終える', 'sec', sendData], ['次の伝票を読む', 'pri', nextPo]]);
 }
 // 12/14：「終わったけどどうすれば？」とならないよう、終わりの画面を出す
 // 12/14 横森さん：作業の終わりに、確定した箱のデータを送る（→ スプレッドシート → 出荷事前登録）
@@ -715,6 +783,7 @@ async function sendData() {
       const j = await r.json();
       if (!j.ok) throw new Error(j.error || '受け付けられませんでした');
       todo.forEach(b => b.sent = sendId); save(); render();
+      if ((j.skipped || []).length) { $('#dlgTitle').textContent = '同じ送り状がもう送られています'; $('#dlgBody').innerHTML = `<p style="color:#b00020;font-weight:700">送り状 ${j.skipped.map(esc).join('・')} は、前に送られた記録があります。ほかの端末で使った送り状でないか、事務所に連絡してください。</p>`; openDlg([['閉じる', 'pri']]); return; }
       say(`送信しました（送り状 ${todo.length} 件）。`, 'good');
       finishWork();
     } catch (e) {
@@ -726,11 +795,11 @@ function finishWork() {
   const today = new Date().toLocaleDateString('ja-JP');
   const mine = S.boxes.filter(b => (b.at || '').startsWith(today));
   const pos = [...new Set(mine.flatMap(b => b.lines.map(l => l.po)))];
-  S.pos = []; S.all = false; addMode = false; save(); render();
+  delete S.bx; S.pos = []; S.all = false; addMode = false; save(); render();
   say('お疲れさまでした。今日の箱詰めは終わりです。', 'good');
   $('#dlgTitle').textContent = 'お疲れさまでした';
   $('#dlgBody').innerHTML = `<p>今日確定した送り状：<b>${mine.length} 件</b>（注文番号 ${pos.length} 件）</p>
-    <p>・箱は送り状を貼って、いつもの出荷場所へ置いてください。<br>・この画面は閉じて大丈夫です（記録はこの端末に残っています）。<br>・次に使うときは、ピッキングリスト左上のバーコードを読むところから始めます。</p>`;
+    <p>・箱は送り状を貼って、いつもの出荷場所へ置いてください。<br>・この画面は閉じて大丈夫です（記録はこの端末に残っています）。<br>・次に使うときは、伝票のバーコードを読むところから始めます。</p>`;
   openDlg([['閉じる', 'pri']]);
 }
 async function onShip(file) {
@@ -757,6 +826,7 @@ async function onPo(file) {
   let codes = [];
   try { codes = await readFile(file, ['Code128', 'Code39', 'QRCode', 'DataMatrix'], 20); } catch (e) {}
   // ピッキングリストの上のバーコードはエアロジの注文ID（0埋め）。PO の文字でも拾う
+  const bx = codes.find(c => /BX-/i.test(c)); if (bx) { openBox(bx); return; }
   const hit = DATA.find(p => codes.some(c => c.toUpperCase().includes(p.po) || (p.slip && String(+c.replace(/\D/g, '') || '') === p.slip)));
   if (hit) openPo(hit);
   else if (codes.length) say(`読めたバーコード：${codes.slice(0, 3).join('、')}。このPOはアプリに入っていません。`, 'bad');
@@ -770,7 +840,22 @@ function delPo(po) {
   $('#dlgBody').innerHTML = `<p>作業中の箱に入れたこのPOの商品 ${n} 点も箱から外します（確定した箱はそのまま）。</p>`;
   openDlg([['やめる', ''], ['取り消す', 'pri', done]]);
 }
+// 12/25：箱の伝票（1箱1枚）のバーコード BX-KIX7-0105 → その箱に入れる注文を全部出す。伝票でなければ false
+function openBox(raw) {
+  const m = String(raw || '').toUpperCase().match(/BX-[A-Z0-9-]+/); if (!m) return false;
+  const ps = DATA.filter(p => p.box === m[0]);
+  if (!ps.length) { say(`この箱の伝票（${m[0]}）はデータにありません。ページを開き直しても出なければ、事務所に連絡してください。`, 'bad'); return true; }
+  const f = ps[0].fc;
+  if ((S.bxs ||= {})[f] !== m[0]) {      // 別の日の箱：前の照合・確定と、送信済みの箱の記録を引き継がない（箱の番号も1から）
+    for (const o of [S.ver, S.done ||= {}]) for (const k of Object.keys(o)) if (k.startsWith(f + '|')) delete o[k];
+    S.boxes = S.boxes.filter(b => !(b.fc === f && b.sent && b.bx !== m[0])); S.bxs[f] = m[0];
+  }
+  S.fc = f; S.pos = ps.map(p => p.po); S.all = false; S.bx = m[0]; addMode = false;
+  const left = needs(S.fc).reduce((t, r) => t + Math.max(0, r.need - (packed(S.fc)[r.po + '|' + r.jan] || 0)), 0);
+  save(); render(); say(left ? `箱 ${S.fc}：注文 ${ps.length} 件・残り ${left} 個。商品の現物のバーコードを読んでください。` : `箱 ${S.fc} は全部入れ終わっています。`, 'good'); return true;
+}
 function openPo(p, raw) {
+  delete S.bx;
   if (raw) { S.read ||= {}; const d = String(raw).replace(/\D/g, ''); S.read[p.po] = d ? String(+d) : String(raw).trim(); }
   if (addMode && S.pos.length) {
     if (p.fc !== S.fc) { say(`このリスト（注文番号 ${p.po}）は納品先が ${p.fc} で、今の箱（${S.fc}）と違うので同梱できません。同じ納品先のリストを読んでください。`, 'bad'); return; }
@@ -793,6 +878,7 @@ function findPo(raw) {
 function submitPo() {
   const raw = $('#poIn').value;
   if (!raw.trim()) return;
+  if (openBox(raw)) { $('#poIn').value = ''; return; }
   const hit = findPo(raw);
   $('#poIn').value = '';
   if (hit) openPo(hit, raw);
@@ -820,7 +906,7 @@ $('#poIn').addEventListener('input', () => {
   clearTimeout(poTimer);
   const v = $('#poIn').value.trim();
   if (v.length < 6) return;
-  poTimer = setTimeout(() => { if (findPo(v)) submitPo(); }, 300);
+  poTimer = setTimeout(() => { if (/^BX-/i.test(v) || findPo(v)) submitPo(); }, 300);
 });
 
 // --- イベント ---
@@ -846,6 +932,7 @@ $('#flow').addEventListener('click', e => {
     return;
   }
   const b = e.target.closest('button[data-act]'); if (!b || b.disabled) return;
+  if (/^(plus|all|num|fix)$/.test(b.dataset.act) && !S.ver[S.fc + '|' + b.dataset.k.split('|')[1]]) { say('先に商品の現物のバーコードを読んでください。', 'bad'); return; }
   const k = b.dataset.k, [po, jan] = k.split('|'), fc = S.fc, r = needs(fc).find(x => x.po === po && x.jan === jan); if (!r) return;
   const cur = (S.open[fc] ||= []), line = cur.find(l => l.po === po && l.jan === jan);
   S.done ||= {};
@@ -882,7 +969,9 @@ $('#flow').addEventListener('click', e => {
 });
 onFile('#ship', onShip);
 $('#shipManual').addEventListener('click', shipByHand);
-$('#poLive').addEventListener('click', () => liveScan('ピッキングリスト左上のバーコード', ['Code39', 'Code128', 'QRCode'], t => {
+$('#moreBox').addEventListener('click', moreBox);
+$('#poLive').addEventListener('click', () => liveScan('伝票のバーコード', ['Code39', 'Code128', 'QRCode'], t => {
+  if (openBox(t)) return false;
   const hit = DATA.find(p => t.toUpperCase().includes(p.po) || (p.slip && String(+t.replace(/\D/g, '') || '') === p.slip));
   if (hit) { openPo(hit, t); return false; }
   say(`読んだバーコード ${t} のリストはアプリに入っていません。`, 'bad'); return true;
@@ -891,7 +980,8 @@ $('#prodLive').addEventListener('click', () => liveScan(`商品のバーコー�
   if (!/^\d{8,14}$/.test(t)) return true;
   const slips = new Set(DATA.map(p => p.slip).filter(Boolean));
   if (slips.has(String(+t))) return true;
-  if (needs(S.fc).some(x => x.jan === t)) { setTimeout(() => verifyJan(t), 50); return false; }
+  const hit = needs(S.fc).find(x => janKey(x.jan) === janKey(t));
+  if (hit) { setTimeout(() => verifyJan(hit.jan), 50); return false; }
   say(`${t} はこの納品先の発注にありません（違う商品の可能性）`, 'bad'); return true;
 }, true));
 $('#packOk').addEventListener('click', () => {
@@ -902,7 +992,10 @@ $('#packOk').addEventListener('click', () => {
   $('#dlgTitle').textContent = `この中身で梱包完了にしますか？（${n} 点）`;
   $('#dlgBody').innerHTML = `<p class="note">注文番号 ${esc([...new Set(cur.map(l => l.po))].join('・'))}</p>
     <ul style="margin:6px 0 0;padding-left:18px">${cur.map(l => `<li>${esc(nameOf(l.jan) || l.jan)} × ${l.qty}</li>`).join('')}</ul>`;
-  openDlg([['やめる', ''], ['梱包完了', 'pri', () => { S.pack[fc] = packSig(fc); save(); render(); say('梱包完了。送り状のバーコードを読んでください。', 'good'); }]]);
+  // 12/25：1つの注文を2箱に分けると、出荷通知を自動で作れない
+  const c = packed(fc), half = [...new Set(cur.map(l => l.po))].map(po => { const r = needs(fc).filter(x => x.po === po); return { po, need: r.reduce((t, x) => t + x.need, 0), got: r.reduce((t, x) => t + (c[x.po + '|' + x.jan] || 0), 0) }; }).filter(x => x.got < x.need);
+  if (half.length) $('#dlgBody').innerHTML += `<p style="color:#b00020;font-weight:700">⚠ 途中の注文があります：${half.map(x => `${esc(x.po)}（${x.got} / ${x.need} 個）`).join('・')}<br>1つの注文は、できるだけ1つの箱に入れてください。入りきらないときは、この注文を全部次の箱に回してください。</p>`;
+  openDlg([['やめる', ''], [half.length ? '分けて梱包完了' : '梱包完了', half.length ? 'sec' : 'pri', () => { S.pack[fc] = packSig(fc); save(); render(); say('梱包完了。送り状のバーコードを読んでください。', 'good'); }]]);
 });
 $('#addPo2').addEventListener('click', () => {
   addMode = true; $('#poIn').value = ''; render();
@@ -915,13 +1008,6 @@ $('#shipLive').addEventListener('click', () => liveScan('送り状のバーコ�
   closeBox(n); return false;
 }, true));
 $('#fc').addEventListener('change', e => { S.fc = e.target.value; S.pos = []; S.all = true; addMode = false; save(); render(); say(''); });
-$('#manualForm').addEventListener('submit', e => {
-  e.preventDefault();
-  const j = $('#manual').value.replace(/\D/g, '');
-  $('#manual').value = '';
-  if (!j) return;
-  verifyJan(j);  // スキャナーで読んだときも照合済にして数量の入力へ
-});
 $('#curLines').addEventListener('click', e => {
   const b = e.target.closest('button[data-a]'); if (!b) return;
   const cur = S.open[S.fc] || [], l = cur[+b.dataset.i]; if (!l) return;
@@ -960,7 +1046,7 @@ $('#copyCsv').addEventListener('click', async () => {
 function allReset() {
   $('#dlgTitle').textContent = 'オールリセットしますか？';
   $('#dlgBody').innerHTML = '<p>読んだPO・作業中の箱・確定した箱・照合の記録がすべて消えます。元に戻せません。<br>（POのデータそのものは残るので、すぐ次のPOを読めます）</p>';
-  openDlg([['やめる', ''], ['すべて消す', 'pri', () => { S = { fc: S.fc, open: {}, boxes: [], ver: {}, pos: [], all: false }; addMode = false; save(); render(); say('リセットしました。ピッキングリスト左上のバーコードを読んでください。', 'good'); $('#poIn').focus(); }]]);
+  openDlg([['やめる', ''], ['すべて消す', 'pri', () => { S = { fc: S.fc, open: {}, boxes: [], ver: {}, pos: [], all: false }; addMode = false; save(); render(); say('リセットしました。伝票のバーコードを読んでください。', 'good'); $('#poIn').focus(); }]]);
 }
 $('#reset').addEventListener('click', allReset);
 $('#allReset').addEventListener('click', allReset);
