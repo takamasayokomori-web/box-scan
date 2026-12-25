@@ -75,7 +75,7 @@ button:disabled{opacity:.4}
 </style>
 <header><div class="wrap">
   <div style="flex-basis:100%"><span class="tab">Haco-Logi PO</span> <label class="btn" style="display:inline-flex;align-items:center;min-height:36px;padding:0 12px;border-radius:8px;cursor:pointer;border:1px solid var(--rule);font-size:14px;margin-left:8px">データを読み込む<input id="dataFile" type="file" accept=".json,application/json" hidden></label> <span id="dataName" class="note"></span></div>
-  <p class="note" style="margin:0;width:100%">版 12/25-2</p>
+  <p class="note" style="margin:0;width:100%">版 12/25-3</p>
   <div class="start" hidden>
     <form class="fcbar" id="poForm">
       <input id="poIn" type="hidden"><datalist id="poList"></datalist>
@@ -125,6 +125,7 @@ ul.lines li{display:flex;gap:10px;align-items:center;padding:10px 0;border-top:1
   <div id="pickBody" class="plist"></div>
 </section>
 
+<div id="status" role="status" aria-live="polite" style="grid-column:1/-1"></div>
 <section aria-labelledby="packTitle" hidden>
   <div class="box">
     <div class="boxhead">
@@ -139,7 +140,7 @@ ul.lines li{display:flex;gap:10px;align-items:center;padding:10px 0;border-top:1
   </div>
 </section>
 
-<section aria-labelledby="curTitle">
+<section aria-labelledby="curTitle" id="shipSec">
   <div class="box">
     <div class="boxhead">
       <h2 id="curTitle" class="shipno">送り状</h2>
@@ -149,7 +150,6 @@ ul.lines li{display:flex;gap:10px;align-items:center;padding:10px 0;border-top:1
       <label class="sec" hidden>写真で1点照合<input id="single" type="file" accept="image/*" capture="environment" hidden></label>
       <button id="shipLive" type="button" class="pri" style="grid-column:1/-1;min-height:64px;border-radius:10px;font-size:18px">送り状のバーコードを読む</button>
     </div>
-    <div id="status" role="status" aria-live="polite"></div>
     <ul class="lines" id="curLines" hidden></ul>
     <label class="btn sec" hidden style="display:flex;align-items:center;justify-content:center;border-radius:8px;cursor:pointer;width:100%;margin-top:8px;min-height:44px;border:1px solid var(--rule)">写真で送り状を読む<input id="ship" type="file" accept="image/*" capture="environment" hidden></label>
     <button id="moreBox" type="button" class="sec" hidden style="width:100%;margin-top:10px;min-height:56px;border-radius:10px;font-size:17px">箱を増やす（送り状をもう1枚出す）</button>
@@ -203,9 +203,10 @@ textarea{width:100%;min-height:120px;font:13px/1.4 ui-monospace,monospace;border
 </style>
 <section class="done" aria-labelledby="doneTitle">
   <h2 id="doneTitle">確定した送り状</h2>
+  <button type="button" id="chkBtn" class="sec" hidden style="width:100%;min-height:60px;border-radius:10px;font-size:17px;margin:0 0 12px">貼ったラベルを確かめる</button>
   <div class="cards" id="cards"></div>
   <div class="out">
-    <button type="button" id="finish" class="pri">データ送信</button>
+    <button type="button" id="finish" class="pri" style="flex:1.9;white-space:nowrap;padding:0 6px">データ送信</button>
     <button type="button" id="allReset" style="color:#b00020;border-color:#b00020">オールリセット</button>
     <button class="sec" id="copyCsv" type="button" hidden>箱ごとの中身をCSVでコピー</button>
     <button id="reset" type="button" hidden>この端末の記録をすべて消す</button>
@@ -287,7 +288,7 @@ if (location.hash.startsWith('#k=')) {
     const pt = await crypto.subtle.decrypt({name: 'AES-GCM', iv: b(e.iv)}, key, b(e.ct));
     const j = JSON.parse(new TextDecoder().decode(pt)); const d = Array.isArray(j) ? j : j.data;
     if (!Array.isArray(d) || !d.length) return;
-    localStorage.setItem('box-data', JSON.stringify(d)); localStorage.setItem('box-data-name', j.name || '最新');
+    localStorage.setItem('box-data', JSON.stringify(d)); localStorage.setItem('box-data-name', j.name || '最新'); localStorage.setItem('box-labels', JSON.stringify(j.labels || []));
     localStorage.setItem('box-data-made', e.made || '');
     location.reload();
   } catch (err) { const t = document.getElementById('status'); if (t) { t.textContent = '最新のデータを開けませんでした（合言葉のリンクを開き直してください）'; t.className = 'bad'; } }
@@ -295,6 +296,11 @@ if (location.hash.startsWith('#k=')) {
 let DATA = [];
 try { DATA = JSON.parse(localStorage.getItem('box-data') || '[]'); } catch (e) {}
 const DNAME = localStorage.getItem('box-data-name') || '';
+let LABELS = [];      // 12/25：貼るラベルの組み合わせ [{label, n, total, ship, cc}]。梱包のあとに PC が作る
+try { LABELS = JSON.parse(localStorage.getItem('box-labels') || '[]'); } catch (e) {}
+// 12/25 横森さん：送り状は梱包のあとに箱ごとに出す。伝票に送り状番号が付いていなければ、この流れ
+const LATE = DATA.some(p => p.boxkey && !p.ship);
+const lateBx = bx => !!bx && DATA.some(p => p.box === bx && p.boxkey && !p.ship);
 document.getElementById('dataFile').addEventListener('change', async e => {
   const f = e.target.files[0]; if (!f) return;
   try {
@@ -420,6 +426,10 @@ function render() {
   $('#fcWarn').textContent = '';
   const nextNo = S.boxes.filter(b => b.fc === fc).length + 1;
   $('#curTitle').textContent = '送り状';
+  const late = lateBx(S.bx); $('#shipSec').hidden = late || (LATE && !S.bx);
+  $('#doneTitle').textContent = LATE ? '終わった箱' : '確定した送り状'; $('#finish').textContent = LATE ? '梱包が全部終わりました' : 'データ送信';
+  const okN = LABELS.filter(x => (S.chk || {})[x.ship]).length;
+  $('#chkBtn').hidden = !LABELS.length; $('#chkBtn').textContent = `貼ったラベルを確かめる（${okN} / ${LABELS.length} 箱）`; $('#chkBtn').className = LABELS.length && okN < LABELS.length ? 'pri' : 'sec';
   const n = cur.reduce((s, l) => s + l.qty, 0);
   $('#curInfo').textContent = n ? `${n} 点` : 'まだ何も入っていません';
   const packed_ = packOk(fc);
@@ -438,7 +448,10 @@ function render() {
   $('#shipLive').disabled = !packed_;
   $('#packState').textContent = !n ? '' : packed_ ? '梱包完了。次は下の「送り状」へ。' : unfixed ? `上の商品で「確定」を押していないものが ${unfixed} 件あります。` : '入れ終わったら「梱包完了」→ 送り状のバーコード。別のリストも同じ箱に入れるときは「同梱追加」。';
   if (S.bx && n && !packed_ && !unfixed) $('#packState').textContent = '全部入れたら「梱包完了」。入りきらないときも、入れた分で「梱包完了」→ 送り状を読んでから「箱を増やす」。';
-  $('#moreBox').hidden = !S.bx; $('#moreBox').textContent = S.mj && S.mj.bx === S.bx ? '増やした送り状を見る・印刷する' : '箱を増やす（送り状をもう1枚出す）';
+  $('#moreBox').hidden = !S.bx || late;
+  if (late || (LATE && !sel.length)) $('#packOk').textContent = 'この箱は終わり';
+  if (late) { $('#packState').textContent = !n ? '' : unfixed ? $('#packState').textContent : '全部入れたら「この箱は終わり」。入りきらないときも、ここまでの分で「この箱は終わり」→ 残りは次の箱へ。'; }
+   $('#moreBox').textContent = S.mj && S.mj.bx === S.bx ? '増やした送り状を見る・印刷する' : '箱を増やす（送り状をもう1枚出す）';
   $('#curLines').innerHTML = cur.length ? cur.map((l, i) => `<li>
       <div class="nm"><b>${esc(nameOf(l.jan) || l.jan)}</b><span>${esc(l.jan)} ／ PO ${esc(l.po)}</span></div>
       <button type="button" class="sm" data-a="minus" data-i="${i}" aria-label="1個減らす">−</button>
@@ -486,8 +499,8 @@ function render() {
       <tr><th>注文番号</th><td>${esc(x)}</td></tr><tr class="grp"><th>納品先</th><td colspan="2">${esc(fc)}</td></tr></table>`;
   const scanPo = (pri) => `<button type="button" class="${pri ? 'pri' : 'sec'} bigbtn" data-do="po">伝票のバーコードを読む</button>`;
   const packBox = () => `<h2>梱包 <span class="note" style="font:400 14px Inter,sans-serif">${n ? n + ' 点' : 'まだ何も入っていません'}</span></h2>
-      <div class="packbar">${S.bx ? '' : `<button type="button" class="${cls('#addPo2')}" data-do="add" ${dis($('#addPo2').disabled)}>＋ 同梱追加</button>`}
-      <button type="button" class="${cls('#packOk')}" data-do="pack" ${dis($('#packOk').disabled)}>${esc($('#packOk').textContent)}</button></div>
+      <div class="packbar">${S.bx || LATE ? '' : `<button type="button" class="${cls('#addPo2')}" data-do="add" ${dis($('#addPo2').disabled)}>＋ 同梱追加</button>`}
+      <button type="button" class="${cls('#packOk')}" data-do="pack" style="flex:1;white-space:nowrap" ${dis($('#packOk').disabled)}>${esc($('#packOk').textContent)}</button></div>
       <p class="note" style="margin:8px 0 0">${esc($('#packState').textContent)}</p>`;
   const prodTop = () => `<button type="button" class="${cls('#prodLive')} bigbtn" data-do="prod" ${dis($('#prodLive').disabled)}>商品のバーコードを読む</button>
       <p class="warn" style="margin:4px 0 8px">⚠ 商品の現物に付いているバーコードを読んでください。読めない商品は箱に入れず、事務所に連絡してください。棚に無いときは、その商品の「棚に無い」を押してください。</p>`;
@@ -520,11 +533,11 @@ function render() {
 
   const mine = S.boxes.filter(b => b.fc === fc);
   $('#cards').innerHTML = mine.length ? mine.map(b => `<article class="card">
-      <div class="top"><span class="fcn" style="font-size:24px">送り状 ${esc(b.ship)}</span>${b.sent ? '<span class="vf">✓ 送信済み</span>' : '<span class="nv">未送信</span>'}</div>
+      <div class="top"><span class="fcn" style="font-size:24px">${b.late ? '箱 ' + esc(b.fc) + '-' + b.no : '送り状 ' + esc(b.ship)}</span>${b.sent ? `<span class="vf">✓ ${b.late ? '事務所に連絡済み' : '送信済み'}</span>` : `<span class="nv">${b.late ? 'まだ連絡していません' : '未送信'}</span>`}</div>
       <div class="note">箱に書く番号 ${esc(b.fc)}-${b.no}（${b.no} / ${mine.length}）／ 注文番号 ${esc([...new Set(b.lines.map(l => l.po))].join('・'))}</div>
       <ul>${b.lines.map(l => `<li>${esc(nameOf(l.jan) || l.jan)} × ${l.qty}</li>`).join('')}</ul>
       ${b.sent ? '' : `<div class="row"><button type="button" data-a="reopen" data-no="${b.no}">箱を開け直す</button></div>`}
-    </article>`).join('') : '<p class="note">まだ確定した送り状はありません。</p>';
+    </article>`).join('') : `<p class="note">${LATE ? 'まだ終わった箱はありません。' : 'まだ確定した送り状はありません。'}</p>`;
 }
 
 function say(msg, cls) { const s = $('#status'); s.textContent = msg; s.className = cls || ''; if (!$('#live').hidden) $('#liveMsg').textContent = msg || '赤い線をバーコードに合わせてください'; }
@@ -665,7 +678,50 @@ function normShip(t) {
 function packSig(fc) { return JSON.stringify((S.open[fc] || []).map(l => [l.po, l.jan, l.qty]).sort()); }
 function packOk(fc) { return !!(S.pack && S.pack[fc] && (S.open[fc] || []).length && S.pack[fc] === packSig(fc)); }
 function shipFc(no) { const p = DATA.find(d => d.ship === no); return p ? p.fc : (S.xl || {})[no] || ''; }
+// 12/25：送り状を出す前の仮の番号（箱の番号の数字17桁＋何箱目かの2桁）。PC が本物の送り状番号に置き換える
+function endBox() {
+  const fc = S.fc, cur = S.open[fc] || [], p = DATA.find(d => d.box === S.bx), no = Math.max(0, ...S.boxes.filter(b => b.fc === fc).map(b => b.no)) + 1;
+  S.boxes.push({ fc, no, late: true, ship: p.boxkey.replace(/\D/g, '') + String(no).padStart(2, '0'), bx: S.bx, lines: cur, at: new Date().toLocaleString('ja-JP') });
+  S.open[fc] = []; if (S.pack) delete S.pack[fc];
+  const c = packed(fc);
+  for (const r of needs(fc)) if ((c[r.po + '|' + r.jan] || 0) < r.need) delete (S.done || {})[fc + '|' + r.po + '|' + r.jan];
+  save(); render();
+  const left = needs(fc).reduce((t, r) => t + Math.max(0, r.need - (c[r.po + '|' + r.jan] || 0)), 0), rest = restBx();
+  say(`箱 ${fc}-${no} が終わりました。`, 'good');
+  $('#dlgTitle').textContent = '段ボールに番号を書いてください';
+  $('#dlgBody').innerHTML = `<div style="border:2px solid #e3120b;border-radius:10px;padding:10px 12px;margin:4px 0 12px"><p style="margin:0;font-weight:700">側面2か所に、大きく</p>
+      <p style="margin:6px 0 0;text-align:center;font-size:44px;font-weight:800;letter-spacing:2px">${esc(fc)}-${no}</p></div>`
+    + (left ? `<p>${esc(fc)} あての商品が、まだ <b>${left} 個</b> 残っています。次の箱に入れてください。</p>` : rest.length ? `<p>${esc(fc)} は全部入りました。まだの伝票：<b>${rest.map(esc).join('・')}</b></p>` : '<p><b>全部の伝票が終わりました。</b>下のボタンで事務所に知らせてください。</p>');
+  const next = () => { delete S.bx; S.pos = []; S.all = false; addMode = false; save(); render(); say('次の伝票のバーコードを読んでください。', 'good'); $('#poIn').focus(); };
+  openDlg(left ? [['次の箱に入れる', 'pri', () => say(`次の箱（${fc}-${no + 1}）に商品を入れてください。`, 'good')]] : rest.length ? [['次の伝票を読む', 'pri', next]] : [['あとで', ''], ['梱包が全部終わりました', 'pri', () => setTimeout(sendData, 50)]]);
+}
+// まだ商品が残っている納品先（棚に無い分は除く）
+function restBx() {
+  const m = new Set();
+  for (const p of DATA) if (p.box) { const c = packed(p.fc); if (p.items.some(i => i.qty - shortN(p.po, i.jan) > (c[p.po + '|' + i.jan] || 0))) m.add(p.fc); }
+  return [...m].sort();
+}
+// 12/25 横森さん：貼り間違いの確かめ。送り状 → Amazon のラベルの順に読み、同じ箱の組か見る
+function chkShip(t) { const d = String(t).replace(/\D/g, ''); return LABELS.find(x => x.ship === d) || null; }
+function chkDone(x, t) {
+  const v = String(t).toUpperCase().replace(/[^A-Z0-9]/g, ''), o = LABELS.find(y => y.cc === v), ok = x.cc === v;
+  if (ok) { (S.chk ||= {})[x.ship] = true; save(); render(); } else if (S.chk) { delete S.chk[x.ship]; save(); render(); }
+  const left = LABELS.filter(y => !(S.chk || {})[y.ship]);
+  $('#dlgTitle').textContent = ok ? `✓ ${x.label} の組で合っています` : '★ 組み合わせが違います';
+  $('#dlgBody').innerHTML = ok ? `<p style="text-align:center;font-size:44px;font-weight:800;margin:6px 0">${esc(x.label)}</p><p>段ボールに書いた番号も <b>${esc(x.label)}</b> ですか？ 違うときは事務所に連絡してください。</p><p class="note">${left.length ? 'まだの箱：' + left.map(y => esc(y.label)).join('・') : '全部の箱を確かめました。'}</p>`
+    : `<p style="color:#b00020;font-weight:700;font-size:18px">送り状は ${esc(x.label)}、Amazon のラベルは ${o ? esc(o.label) : '今日の分ではないもの'} です。この箱は出さず、貼り直してください。</p>`;
+  openDlg([['閉じる', left.length && ok ? '' : 'pri'], ...(left.length ? [[ok ? '次の箱を確かめる' : 'もう一度読む', 'pri', () => setTimeout(chkStart, 50)]] : [])]);
+}
+function chkStart() {
+  liveScan('① 貼った送り状', SHIPF, t => {
+    const x = chkShip(t); if (!x) { say('今日の送り状ではありません。送り状のバーコードに合わせてください。', 'bad'); return true; }
+    setTimeout(() => liveScan(`② ${x.label} の Amazon のラベル（下の長いバーコード）`, ['Code128'], u => { if (!/^AMZNCC/i.test(u)) return true; setTimeout(() => chkDone(x, u), 50); return false; }, true), 300);
+    return false;
+  }, true);
+}
+$('#chkBtn').addEventListener('click', chkStart);
 function closeBox(ship) {
+  if (lateBx(S.bx)) { say('送り状は梱包のあとに出ます。「この箱は終わり」を押してください。', 'bad'); return; }
   if (!packOk(S.fc)) { say('先に「梱包完了」を押してください。', 'bad'); return; }
   const fc = S.fc, cur = S.open[fc] || [];
   if (!cur.length) { say('箱が空です。先に商品を入れてください。', 'bad'); return; }
@@ -772,17 +828,21 @@ async function sendData() {
   const lost = sh.filter(x => !x.box), shTxt = l => l.map(x => `<li>${esc(nameOf(x.jan) || x.jan)} ${x.n} 個（注文 ${esc(x.po)}）</li>`).join('');
   const lostHtml = lost.length ? `<p style="color:#b00020;font-weight:700">次の「棚に無い」は、送る箱が無いので送れません。事務所に連絡してください。</p><ul style="margin:6px 0 0;padding-left:18px">${shTxt(lost)}</ul>` : '';
   const left = [...new Set(todo.flatMap(b => b.lines.map(l => l.po)))].map(po => { const p = DATA.find(d => d.po === po); if (!p) return null; const c = packed(p.fc), n = p.items.reduce((t, i) => t + Math.max(0, i.qty - shortN(po, i.jan) - (c[po + '|' + i.jan] || 0)), 0); return n > 0 ? `${po}（あと ${n} 個）` : null; }).filter(Boolean);
+  const lt = LATE, open_ = Object.keys(S.open).filter(f => fcs[f] && (S.open[f] || []).length), rest = lt ? restBx() : [];
+  if (lt && open_.length) { $('#dlgTitle').textContent = 'まだ終わっていない箱があります'; $('#dlgBody').innerHTML = `<p>${open_.map(esc).join('・')} の箱に商品が入ったままです。「この箱は終わり」を押してください。</p>`; openDlg([['戻る', 'pri']]); return; }
   if (!todo.length) {
-    $('#dlgTitle').textContent = '送るデータはありません';
-    $('#dlgBody').innerHTML = `<p>確定した送り状はすべて送信済みです（${S.boxes.length} 件）。</p>` + lostHtml;
+    $('#dlgTitle').textContent = lt ? '知らせる箱がありません' : '送るデータはありません';
+    $('#dlgBody').innerHTML = (lt ? `<p>終わった箱はすべて事務所に連絡済みです（${S.boxes.length} 箱）。</p>` : `<p>確定した送り状はすべて送信済みです（${S.boxes.length} 件）。</p>`) + lostHtml;
     openDlg([['閉じる', ''], ['作業を終える', 'pri', finishWork]]); return;
   }
-  $('#dlgTitle').textContent = `確定した送り状 ${todo.length} 件を送信しますか？`;
-  $('#dlgBody').innerHTML = `<ul style="margin:6px 0 0;padding-left:18px">${todo.map(b => `<li>送り状 ${esc(b.ship)}（${esc(b.fc)}-${b.no}・${b.lines.reduce((t, l) => t + l.qty, 0)} 点）</li>`).join('')}</ul>
-    <p class="note">送信すると、出荷事前登録に使われます。送信した箱は開け直せません。</p>`
+  const pcs = b => b.lines.reduce((t, l) => t + l.qty, 0);
+  $('#dlgTitle').textContent = lt ? `${todo.length} 箱の梱包が終わったと知らせますか？` : `確定した送り状 ${todo.length} 件を送信しますか？`;
+  $('#dlgBody').innerHTML = `<ul style="margin:6px 0 0;padding-left:18px">${todo.map(b => lt ? `<li><b>${esc(b.fc)}-${b.no}</b>（${pcs(b)} 個）</li>` : `<li>送り状 ${esc(b.ship)}（${esc(b.fc)}-${b.no}・${pcs(b)} 点）</li>`).join('')}</ul>
+    <p class="note">${lt ? '段ボールに書いた番号と、箱の数が合っているか見てください。知らせると、事務所に送り状と Amazon のラベルが届きます。知らせた箱は開け直せません。' : '送信すると、出荷事前登録に使われます。送信した箱は開け直せません。'}</p>`
+    + (rest.length ? `<p style="color:#b00020;font-weight:700">⚠ まだ全部入れていない納品先：${rest.map(esc).join('・')}</p>` : '')
     + (sh.length > lost.length ? `<p style="font-weight:700">棚に無いので注文から減らす商品</p><ul style="margin:6px 0 0;padding-left:18px">${shTxt(sh.filter(x => x.box))}</ul>` : '') + lostHtml
-    + (left.length ? `<p style="color:#b00020;font-weight:700">⚠ まだ入れていない商品がある注文：${left.map(esc).join('・')}<br>棚に無いときは、戻って「棚に無い」を押してください。</p>` : '');
-  openDlg([['やめる', ''], [left.length ? 'このまま送信する' : '送信する', left.length ? 'sec' : 'pri', async () => {
+    + (left.length ? `<p style="color:#b00020;font-weight:700">⚠ まだ入れていない商品がある注文：${left.map(esc).join('・')}<br>棚に無いときは、戻って「棚に無い」を押してください。${lt ? '残りがある注文の箱は、ラベルが出ません。' : ''}</p>` : '');
+  openDlg([['やめる', ''], [lt ? (left.length || rest.length ? 'ここまでの箱を知らせる' : '知らせる') : left.length ? 'このまま送信する' : '送信する', left.length || rest.length ? 'sec' : 'pri', async () => {
     if (!SEND_URL) { say('送信先がまだ設定されていません。電池屋の担当に連絡してください。', 'bad'); return; }
     const asin = j => { for (const p of DATA) for (const i of p.items) if (i.jan === j) return i.asin || ''; return ''; };
     const sendId = 'S' + Date.now().toString(36).toUpperCase();
@@ -795,13 +855,19 @@ async function sendData() {
       const j = await r.json();
       if (!j.ok) throw new Error(j.error || '受け付けられませんでした');
       todo.forEach(b => b.sent = sendId); sh.filter(x => x.box).forEach(x => { (S.shSent ||= {})[x.k] = sendId; }); save(); render();
-      if ((j.skipped || []).length) { $('#dlgTitle').textContent = '同じ送り状がもう送られています'; $('#dlgBody').innerHTML = `<p style="color:#b00020;font-weight:700">送り状 ${j.skipped.map(esc).join('・')} は、前に送られた記録があります。ほかの端末で使った送り状でないか、事務所に連絡してください。</p>`; openDlg([['閉じる', 'pri']]); return; }
-      say(`送信しました（送り状 ${todo.length} 件）。`, 'good');
-      finishWork();
+      if ((j.skipped || []).length) { $('#dlgTitle').textContent = lt ? '同じ番号の箱がもう知らせてあります' : '同じ送り状がもう送られています'; $('#dlgBody').innerHTML = `<p style="color:#b00020;font-weight:700">${lt ? '箱 ' + todo.filter(b => j.skipped.includes(b.ship)).map(b => esc(b.fc) + '-' + b.no).join('・') + ' は、ほかの端末などで先に知らせた記録があります。この箱の中身は届いていません。' : '送り状 ' + j.skipped.map(esc).join('・') + ' は、前に送られた記録があります。ほかの端末で使った送り状でないか、'}事務所に連絡してください。</p>`; openDlg([['閉じる', 'pri']]); return; }
+      say(lt ? `事務所に知らせました（${todo.length} 箱）。` : `送信しました（送り状 ${todo.length} 件）。`, 'good');
+      if (lt) lateDone(todo.length); else finishWork();
     } catch (e) {
-      say('送信できませんでした（' + (e.message || e) + '）。電波のよい所でもう一度「データ送信」を押してください。', 'bad');
+      say('送信できませんでした（' + (e.message || e) + '）。電波のよい所でもう一度「' + $('#finish').textContent + '」を押してください。', 'bad');
     }
   }]]);
+}
+function lateDone(n) {
+  delete S.bx; S.pos = []; S.all = false; addMode = false; save(); render();
+  $('#dlgTitle').textContent = `事務所に知らせました（${n} 箱）`;
+  $('#dlgBody').innerHTML = '<p>箱は<b>まだヤマトに出さず</b>、1か所に集めて待ってください。</p><p>事務所から、1箱1枚の紙（送り状と Amazon のラベル）が届きます。段ボールの番号と同じ番号の紙を貼ってください。</p><p>貼り終わったら、この画面を開き直して「貼ったラベルを確かめる」を押してください。</p>';
+  openDlg([['閉じる', 'pri']]);
 }
 function finishWork() {
   const today = new Date().toLocaleDateString('ja-JP');
@@ -1012,11 +1078,13 @@ $('#packOk').addEventListener('click', () => {
   if (packOk(fc)) { delete S.pack[fc]; save(); render(); say('梱包完了を取り消しました。'); return; }
   const cur = S.open[fc] || []; if (!cur.length) { say('箱が空です。', 'bad'); return; }
   const n = cur.reduce((t, l) => t + l.qty, 0);
-  $('#dlgTitle').textContent = `この中身で梱包完了にしますか？（${n} 点）`;
+  const late = lateBx(S.bx);
+  $('#dlgTitle').textContent = late ? `この箱は終わりですか？（${n} 個）` : `この中身で梱包完了にしますか？（${n} 点）`;
   $('#dlgBody').innerHTML = `<p class="note">注文番号 ${esc([...new Set(cur.map(l => l.po))].join('・'))}</p>
     <ul style="margin:6px 0 0;padding-left:18px">${cur.map(l => `<li>${esc(nameOf(l.jan) || l.jan)} × ${l.qty}</li>`).join('')}</ul>`;
   // 12/25：1つの注文を2箱に分けると、出荷通知を自動で作れない
   const c = packed(fc), half = [...new Set(cur.map(l => l.po))].map(po => { const r = needs(fc).filter(x => x.po === po); return { po, need: r.reduce((t, x) => t + x.need, 0), got: r.reduce((t, x) => t + (c[x.po + '|' + x.jan] || 0), 0) }; }).filter(x => x.got < x.need);
+  if (late) { if (half.length) $('#dlgBody').innerHTML += `<p>次の箱に続く注文：<b>${half.map(x => `${esc(x.po)}（あと ${x.need - x.got} 個）`).join('・')}</b></p>`; openDlg([['やめる', ''], ['この箱は終わり', 'pri', () => setTimeout(endBox, 50)]]); return; }
   if (half.length) $('#dlgBody').innerHTML += `<p style="color:#b00020;font-weight:700">⚠ 途中の注文があります：${half.map(x => `${esc(x.po)}（${x.got} / ${x.need} 個）`).join('・')}<br>1つの注文は、できるだけ1つの箱に入れてください。入りきらないときは、この注文を全部次の箱に回してください。</p>`;
   openDlg([['やめる', ''], [half.length ? '分けて梱包完了' : '梱包完了', half.length ? 'sec' : 'pri', () => { S.pack[fc] = packSig(fc); save(); render(); say('梱包完了。送り状のバーコードを読んでください。', 'good'); }]]);
 });
@@ -1047,6 +1115,7 @@ $('#cards').addEventListener('click', e => {
   const b = e.target.closest('button[data-a=reopen]'); if (!b) return;
   const no = +b.dataset.no, fc = S.fc;
   const box = S.boxes.find(x => x.fc === fc && x.no === no); if (!box) return;
+  if (box.late && S.boxes.some(x => x.fc === fc && x.no > no)) { say(`${fc} は、番号の大きい箱から順に開け直してください（段ボールの番号がずれないように）。`, 'bad'); return; }
   $('#dlgTitle').textContent = `箱 ${fc}-${no} を開け直しますか？`;
   $('#dlgBody').innerHTML = '<p>中身を作業中の箱に戻し、送り状の紐づけを外します。後ろの箱の番号は詰め直します。</p>';
   openDlg([['やめる', ''], ['開け直す', 'pri', () => {
