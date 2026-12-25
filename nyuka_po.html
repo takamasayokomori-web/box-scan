@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Haco-Logi 入庫　注番を決める</title>
+<style>
+:root{color-scheme:light;--bg:#fff8dc;--card:#fff;--ink:#0f1111;--mut:#565959;--red:#cc0c39;--acc:#ffd814;--accb:#f2c200;--blk:#232f3e;--sl:#007185;--rule:#d5d9d9;--ok:#067d62}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 "Noto Sans JP",system-ui,sans-serif}
+header{background:var(--blk);color:#fff;border-bottom:4px solid var(--acc);padding:10px 14px;display:flex;align-items:center;gap:8px;flex-wrap:nowrap}
+header b{white-space:nowrap} header small{flex:1;font-size:11px;line-height:1.3}
+header b{font-size:19px} header small{color:#d5dbdb;margin-left:8px}
+.wrap{max-width:640px;margin:0 auto;padding:12px 14px 40px}
+.step{font-size:13px;color:var(--mut);margin:4px 0}
+.q{background:var(--card);border:1px solid var(--rule);border-radius:12px;padding:18px 16px;margin:10px 0}
+.q h2{font-size:24px;line-height:1.35;margin:0 0 6px}
+.q p{margin:4px 0;color:var(--mut)}
+button{font:inherit;cursor:pointer;border-radius:10px;border:1px solid var(--rule);background:var(--card);color:var(--ink)}
+.btns{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}
+.btns button{flex:1 1 40%;min-height:72px;font-size:22px;font-weight:700}
+.yes{background:var(--acc);border-color:var(--accb)}
+.no{background:var(--blk);border-color:var(--blk);color:#fff}
+.bk{display:block;width:100%;min-height:54px;margin:12px 0 0;font-size:18px;font-weight:700;border:2px solid #888c8c}
+.cnt{display:flex;gap:8px;margin-top:10px} .cnt button{flex:0 0 84px;min-height:72px;font-size:26px;font-weight:800;border:2px solid #888c8c} .cnt .inp{margin:0;min-height:72px;font-size:38px;font-weight:800;text-align:center;padding:0}
+.chips{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px} .chips button{min-height:52px;font-size:20px;font-weight:700;background:#fffdf3}
+.unk{display:block;margin:16px auto 0;background:none;border:0;color:var(--sl);text-decoration:underline;font-size:16px;min-height:44px}
+.inp{width:100%;min-height:60px;font-size:24px;border:2px solid #888c8c;border-radius:10px;padding:0 12px;margin-top:10px}
+.cand{border:1px solid var(--rule);border-radius:10px;padding:10px 12px;margin:8px 0;background:#fffdf3}
+.cand[hidden]{display:none}
+.cand b{font-size:18px}
+.tag{display:inline-block;font-size:12px;padding:1px 8px;border-radius:10px;background:#e7f4f5;color:var(--sl);margin-left:6px}
+.warn{background:#fde8ec;color:var(--red);border-radius:10px;padding:12px;font-weight:700;margin:10px 0}
+.good{background:#e6f4ef;color:var(--ok);border-radius:10px;padding:12px;font-weight:700;margin:10px 0}
+.shelf{font-size:30px;font-weight:800;text-align:center;padding:14px;border:3px dashed var(--accb);border-radius:12px;margin:10px 0;background:#fffbe6}
+table{width:100%;border-collapse:collapse;font-size:14px;margin-top:8px} td,th{border-bottom:1px solid var(--rule);padding:6px 4px;text-align:left}
+.note{font-size:13px;color:var(--mut)}
+.lnk{display:block;text-align:center;margin-top:14px;padding:12px;border:2px solid var(--sl);border-radius:10px;color:var(--sl);font-weight:700;text-decoration:none}
+.back{background:none;border:0;color:#d5dbdb;flex:none;font-size:14px;min-height:32px}
+.cand{display:block;width:100%;text-align:left}
+.big{font-size:24px;font-weight:800;color:var(--ink)}
+h3{font-size:18px;margin:22px 0 4px}
+.sub{color:var(--ink)}
+</style>
+</head>
+<body>
+<header><b>注番を決める</b><small id="hd"></small><button class="back" id="re">読み直す</button></header>
+<div class="wrap" id="app"><div class="q"><h2>読み込み中…</h2></div></div>
+<script>
+// Haco-Logi 入庫：注番が決まっていない商品の注番を、あとから決める（2026-12-25）。現場（?g=1）と事務所で同じ画面を使う（横森さん）。
+// 記録は受け口（gas/box_scan.gs の nk_*）、発注の明細は nyuka.enc。NetSuite・エアロジはここからは変えない。
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const GENBA = new URLSearchParams(location.search).get('g') === '1';
+(function () { const h = location.hash; const qk = new URLSearchParams(location.search).get('k');
+  if (h.startsWith('#k=')) { localStorage.setItem('box-key', decodeURIComponent(h.slice(3))); history.replaceState(null, '', location.pathname); }
+  else if (qk) { localStorage.setItem('box-key', qk); history.replaceState(null, '', location.pathname); } })();
+
+const SEND_URL = 'https://script.google.com/macros/s/AKfycbwCR6Y3rWF5pzhwpN8HlKLkKyR5QpxT4s4vXaHBv3qtbxSgwu-xFGTn8arPLuav_1nH/exec';
+let LINES = [], MADE = '';
+async function loadList() {
+  const k = localStorage.getItem('box-key');
+  if (!k) throw new Error('合言葉のリンク（Haco-Logi と同じ #k=… のリンク）を一度開いてください');
+  const e = await (await fetch('nyuka.enc?t=' + Date.now(), {cache: 'no-store'})).json();
+  const b = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(k), 'PBKDF2', false, ['deriveKey']);
+  const key = await crypto.subtle.deriveKey({name: 'PBKDF2', salt: b(e.salt), iterations: e.iter, hash: 'SHA-256'}, base, {name: 'AES-GCM', length: 256}, false, ['decrypt']);
+  const d = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name: 'AES-GCM', iv: b(e.iv)}, key, b(e.ct))));
+  LINES = d.lines || []; MADE = d.name || '';
+}
+
+
+let DEV = localStorage.getItem('nyuka-dev'); if (!DEV) localStorage.setItem('nyuka-dev', DEV = 'n' + Math.random().toString(36).slice(2, 7));
+const BY = (GENBA ? '現場 ' : '事務所 ') + DEV, NONE = '発注なし';
+let RKEY = '';
+async function nk(body) {
+  if (!RKEY) RKEY = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('haco-logi-read:' + localStorage.getItem('box-key'))))].map(b => b.toString(16).padStart(2, '0')).join('');
+  const j = await (await fetch(SEND_URL, {method: 'POST', body: JSON.stringify({...body, by: BY, rk: RKEY})})).json();
+  if (!j.ok) throw new Error({'unknown action': '受け口がまだ新しくなっていません', forbidden: '合言葉が違います。リンクを開き直してください', busy: '混み合っています。もう一度押してください'}[j.error] || j.error || '読めませんでした');
+  return j;
+}
+const num = x => { const t = String(x).normalize('NFKC').trim(); return /^\d{1,5}$/.test(t) ? +t : 0; };
+let ROWS = [], USED = {}, FIND = '';
+const leftOf = l => Math.max(0, l.rest - (USED[l.po + '|' + l.lid] || 0));      // 受け取ったが NetSuite でまだ受領していない分を引く
+function draw(html, back) {
+  $('app').innerHTML = html + (back ? '<button class="bk" id="bk">← 1つ戻る</button>' : ''); if (back) $('bk').onclick = back; scrollTo(0, 0);
+}
+const fail = (e, back) => draw('<div class="warn">' + esc(e.message || e) + '</div><div class="btns"><button class="yes" id="ok">一覧へ</button></div>') || ($('ok').onclick = all);
+async function run(body, next) {      // 二度押しを防ぐ
+  document.querySelectorAll('#app button').forEach(b => b.disabled = true);
+  try { const j = await nk(body); await load(); next(j); } catch (e) { fail(e); }
+}
+const srcs = r => { const m = new Map(); r.alloc.forEach(a => m.set(a.po, (m.get(a.po) || 0) + a.a)); if (r.open) m.set('未確定', r.open); return [...m]; };
+
+// ---- 一覧 ----
+function list() {
+  const hit = r => !FIND || r.jan === FIND || r.newjan === FIND || r.it === FIND, live = ROWS.filter(hit);
+  const again = live.filter(r => r.state === '要確認'), op = live.filter(r => r.open > 0 && r.state !== '要確認'), brk = live.filter(r => r.broken > 0 && !r.brk && r.state !== '要確認'), un = ROWS.filter(r => r.why && !r.count);
+  const card = (r, k, t) => '<button class="cand" data-g="' + k + '" data-r="' + esc(r.rid) + '"><b>' + esc(r.nm) + '</b>　<span class="big">' + t + '</span><br><span class="note">品番 ' + esc(r.it) + '・' + esc(r.at) + ' に受け取り</span></button>';
+  draw('<div class="q"><h2>納品書の番号が分かった商品を選んでください</h2><p>分からないものは、このままで大丈夫です</p><input class="inp" id="v" inputmode="none" placeholder="バーコードを読むと、その商品だけ出ます" autocomplete="off" value="' + esc(FIND) + '">' + (FIND ? '<div class="btns"><button class="no" id="clr">全部出す</button></div>' : '') + '</div>' +
+    (op.length ? '<h3>注番が決まっていない（' + op.length + ' 件）</h3>' + op.map(r => card(r, 'po', r.open + ' 個')).join('') : '<div class="good">' + (FIND ? 'この商品に、注番が決まっていない分はありません' : '注番が決まっていない商品はありません') + '</div>') +
+    (brk.length ? '<h3>壊れた物の注番が決まっていない（' + brk.length + ' 件）</h3>' + brk.map(r => card(r, 'brk', '破損 ' + r.broken + ' 個')).join('') : '') +
+    (again.length ? '<h3>二重かもしれない（' + again.length + ' 件・事務所で確かめる）</h3>' + again.map(r => card(r, 'again', r.count + ' 個')).join('') : '') +
+    (un.length ? '<h3>商品が分からない（' + un.length + ' 件・「不明」の棚）</h3>' + un.map(r => '<button class="cand" data-g="un" data-r="' + esc(r.rid) + '"><b>' + esc(r.jan || r.it || 'バーコードなし') + '</b><br><span class="note">' + esc(r.at) + '・' + esc(r.why) + '</span></button>').join('') : '') +
+    (GENBA ? '<a class="lnk" href="nyuka.html">入庫の画面にもどる</a>' : ''));
+  const v = $('v'); if (GENBA) v.focus(); v.onkeydown = e => { if (e.key === 'Enter') { FIND = v.value.trim(); list(); } };
+  if ($('clr')) $('clr').onclick = () => { FIND = ''; list(); };
+  const f = {po: pickPo, brk: pickBrk, again: again1, un: unknown1};
+  document.querySelectorAll('[data-r]').forEach(b => b.onclick = () => f[b.dataset.g](ROWS.find(r => r.rid === b.dataset.r)));
+}
+document.addEventListener('keydown', e => { const v = $('v'); if (v && !$('m') && document.activeElement !== v && e.key.length === 1 && !e.ctrlKey) { v.value = ''; v.focus(); } });
+const head = r => '<p class="sub"><b>' + esc(r.nm) + '</b>（品番 ' + esc(r.it) + '）</p>';
+
+// ---- 注番 → 数 → 決めた ----
+function pickPo(r) {
+  const m = new Map(); LINES.filter(l => l.it === r.it).forEach(l => { const p = m.get(l.po) || {po: l.po, vn: l.vn, dt: l.dt, left: 0, lines: []}; p.left += leftOf(l); p.lines.push({lid: l.lid, rest: l.rest, left: leftOf(l)}); m.set(l.po, p); });
+  const c = [...m.values()].sort((a, b) => (b.left > 0) - (a.left > 0));
+  draw('<div class="q"><h2>納品書にある注番を押してください</h2>' + head(r) + '<p>決まっていない数 <span class="big">' + r.open + ' 個</span></p>' + (c.length ? '' : '<div class="warn">この商品の発注は残っていません</div>') +
+    c.map((p, i) => '<button class="cand" data-p="' + i + '"' + (p.left ? '' : ' disabled') + '><b>' + esc(p.po) + '</b>　残り ' + p.left + ' 個<br><span class="note">' + esc(p.vn) + '　発注日 ' + esc(p.dt) + '</span></button>').join('') +
+    '<div class="btns"><button class="no" id="u">まだわからない</button>' + (GENBA ? '' : '<button id="none">発注のない入荷だった</button>') + '</div></div>', list);
+  document.querySelectorAll('[data-p]').forEach(b => b.onclick = () => qty(r, c[+b.dataset.p]));
+  $('u').onclick = list; if ($('none')) $('none').onclick = () => qty(r, {po: NONE, left: r.open, lines: [{lid: '', rest: r.open, left: r.open}]});
+}
+function qty(r, p) {
+  const max = Math.min(r.open, p.left);
+  draw('<div class="q"><h2>この注番は何個ですか？</h2>' + head(r) + '<div class="shelf">' + esc(p.po) + '</div><div class="cnt"><button id="m">−1</button><input class="inp" id="v" inputmode="numeric" value="' + max + '" autocomplete="off"><button id="p">＋1</button></div><p class="note" id="msg"></p><div class="btns"><button class="yes" id="ok">決める</button></div></div>', () => pickPo(r));
+  const v = $('v'), show = () => { const n = num(v.value); $('msg').textContent = n > max ? (p.left < r.open ? 'この注番の残りは ' : '決まっていない数は ') + max + ' 個です' : n && n < r.open ? 'あと ' + (r.open - n) + ' 個は、決まっていないまま残ります' : ''; $('ok').disabled = !n || n > max; };
+  const set = n => { v.value = Math.max(0, Math.min(max, n)); show(); }; $('m').onclick = () => set(num(v.value) - 1); $('p').onclick = () => set(num(v.value) + 1); v.oninput = show; v.onfocus = () => v.select(); show();
+  $('ok').onclick = () => {
+    let n = num(v.value); if (!n || n > max) return show(); const q = n, sid = 's' + Date.now() + Math.random().toString(36).slice(2, 6), al = [];
+    for (const l of p.lines) { const a = Math.min(n, l.left); if (a > 0) { al.push({po: p.po, lid: l.lid, a, rest: l.rest}); n -= a; } }
+    run({action: 'nk_set', rid: r.rid, was: r.open, sid, alloc: al}, j => done(j.row, p.po, q, sid));
+  };
+}
+function done(r, po, q, sid) {
+  draw('<div class="q"><div class="good">決めました</div>' + head(r) + '<div class="shelf">' + esc(po) + '<br>' + q + ' 個</div>' + (r.open ? '<p>あと ' + r.open + ' 個、決まっていません</p>' : '') +
+    '<div class="btns">' + (r.open ? '<button class="yes" id="mo">続けて決める</button>' : '') + '<button class="' + (r.open ? 'no' : 'yes') + '" id="ok">一覧へ</button></div></div><button class="bk" id="un">← 間違えたので取り消す</button>');
+  $('ok').onclick = list; if ($('mo')) $('mo').onclick = () => pickPo(r); $('un').onclick = () => run({action: 'nk_unset', rid: r.rid, sid}, j => pickPo(j.row));
+}
+// ---- 壊れた物・二重かも・不明品 ----
+function pickBrk(r) {
+  draw('<div class="q"><h2>壊れた物は、どの注番の分ですか？</h2>' + head(r) + '<p>破損 <span class="big">' + r.broken + ' 個</span></p>' + srcs(r).map(([p, n], i) => '<button class="cand" data-b="' + esc(p) + '"' + (n < r.broken ? ' disabled' : '') + '><b>' + esc(p) + '</b>　' + n + ' 個のうち</button>').join('') + '<div class="btns"><button class="no" id="u">まだわからない</button></div></div>', list);
+  $('u').onclick = list; document.querySelectorAll('[data-b]').forEach(b => b.onclick = () => run({action: 'nk_broken', rid: r.rid, po: b.dataset.b}, list));
+}
+function again1(r) {
+  draw('<div class="q"><h2>同じ荷物を2回数えていませんか？</h2>' + head(r) + '<p>現場が「1つ戻る」で ' + r.count + ' 個に入れ直しましたが、前の記録がもう在庫に入っていました。現物の数を確かめてください。</p>' + (GENBA ? '<div class="btns"><button class="yes" id="u">事務所に伝えた</button></div>' :
+    '<div class="btns"><button class="no" id="no">入れ直した分は使わない</button><button class="yes" id="use">' + r.count + ' 個を足す</button></div>') + '</div>', list);
+  if (GENBA) $('u').onclick = list; else { $('no').onclick = () => run({action: 'nk_resolve', rid: r.rid, use: false}, list); $('use').onclick = () => run({action: 'nk_resolve', rid: r.rid, use: true}, list); }
+}
+function unknown1(r) {
+  draw('<div class="q"><h2>何の商品か分かりましたか？</h2><div class="shelf">' + esc(r.jan || r.it || 'バーコードなし') + '</div><p>分かったら、入庫の画面でもう一度受け取ってください。そのあと「片づいた」を押すと、一覧から消えます。</p><div class="btns"><button class="yes" id="ok">片づいた</button><button class="no" id="u">まだわからない</button></div></div>', list);
+  $('u').onclick = list; $('ok').onclick = () => run({action: 'nk_done', rid: r.rid}, list);
+}
+async function load() { const j = await nk({action: 'nk_list', mode: 'work'}); ROWS = j.rows; USED = j.used; $('hd').textContent = (GENBA ? '現場' : '事務所') + '・発注は ' + MADE + ' 時点'; }
+async function all() { try { await loadList(); await load(); list(); } catch (e) { $('app').innerHTML = '<div class="warn">' + esc(e.message || e) + '</div>'; } }
+$('re').onclick = all; all();
+</script>
+</body>
+</html>
