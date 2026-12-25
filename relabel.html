@@ -79,12 +79,19 @@ header .note{color:#d5dbdb}
 .lv-line{position:absolute;left:6%;right:6%;top:50%;height:3px;background:#e3120b;box-shadow:0 0 8px #e3120b}
 .lv-wrap.hit .lv-band{border-color:#5fc98d;box-shadow:0 0 0 9999px rgba(29,122,70,.35)}
 .lv-msg{padding:14px;padding-bottom:max(14px,env(safe-area-inset-bottom));font-weight:600;font-size:16px;min-height:3.2em}
+.q-item{display:flex;gap:10px;align-items:flex-start;border-top:1px solid var(--rule);padding:10px 0}
+.q-no{flex:0 0 40px;height:40px;border-radius:50%;background:var(--blk);color:#fff;font-weight:700;font-size:18px;display:flex;align-items:center;justify-content:center}
+.q-body{flex:1;font-size:15px}.q-body b{font-size:16px}
+.q-st{font-weight:700}.q-st.ok{color:var(--ok)}.q-st.ng{color:var(--red)}
+.paper{border-radius:12px;border:3px solid;padding:12px;margin:12px 0}
+.paper .t2{font-size:20px;font-weight:700}
+.paper.neko{border-color:var(--neko);background:var(--nekobg)}.paper.multi{border-color:var(--taq);background:var(--taqbg)}
 </style>
 </head>
 <body>
 <header><div class="wrap">
   <h1>Haco-Logi 送り状変更</h1>
-  <div class="note">送り状を読む → 種類を変える／箱を増やす → 印刷</div>
+  <div class="note">送り状を読む → 種類を変える／箱を増やす → 続けて次を読む → 最後にまとめて印刷</div>
 </div></header>
 <main class="wrap">
 
@@ -152,6 +159,13 @@ header .note{color:#d5dbdb}
   <button class="sec big" id="nextBtn" style="margin-top:10px">次の注文を読む</button>
 </section>
 
+<section class="box hidden" id="queueBox">
+  <h2>作った送り状（この端末の分）</h2>
+  <div class="note">作っているあいだも、上で次の送り状を読めます。商品は番号の順に分けて置いてください。</div>
+  <div id="papers"></div>
+  <div id="queue"></div>
+</section>
+
 </main>
 
 <div id="live" hidden>
@@ -162,7 +176,7 @@ header .note{color:#d5dbdb}
 <script src="zxing-reader.js"></script>
 <script>
 {
-const VER = '20261224b';
+const VER = '20261225a';
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const say = (t, c) => { const e = $('#status'); e.textContent = t || ''; e.className = c || ''; if (!$('#live').hidden) $('#liveMsg').textContent = t || '赤い線をバーコードに合わせてください'; };
@@ -287,7 +301,8 @@ $('#doBtn').onclick = async () => {
   $('#doBtn').disabled = true;
   try {
     const j = await api(Object.assign({ action: 'rl_request', order: REC.o, rid: VER + '-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) }, body));
-    JOB = j.job; showJob();
+    const it = qAdd(j.job); reset();
+    say('' + it.n + ' 番で受け付けました。続けて次の送り状を読めます', 'good');
   } catch (e) { say(e.message, 'bad'); alert(e.message); $('#doBtn').disabled = false; }
 };
 
@@ -316,16 +331,123 @@ async function poll() {
   try { const j = await api({ action: 'rl_status', id: JOB.id }); if (j.job) JOB = j.job; } catch (e) {}
   showJob();
 }
+// ---- 12/25 佐藤さん：作っているあいだも次を読めるように。依頼はこの端末の一覧にため、できた分を用紙ごとにまとめて印刷する
+const QKEY = 'rl-queue';
+let Q = [];
+try { Q = (JSON.parse(localStorage.getItem(QKEY)) || []).filter(x => Date.now() - x.at < 5.5 * 3600e3); } catch (e) {}   // PDF は受け口で6時間で消える
+const qSave = () => { try { localStorage.setItem(QKEY, JSON.stringify(Q)); } catch (e) {} };
+const paperOf = k => k === 'neko' ? 'neko' : 'multi';
+function qAdd(job) {
+  let it = Q.find(x => x.job.id === job.id);
+  if (!it) {
+    const f = (REC.items || [])[0];
+    it = { n: Math.max(0, ...Q.map(x => x.n)) + 1, at: Date.now(), job, from: REC.kind, was: REC.no, printed: false,
+           name: f ? (f[3] || f[1]) + ' ×' + f[2] + (REC.items.length > 1 ? '　ほか' + (REC.items.length - 1) + '点' : '') : '' };
+    Q.push(it);
+  }
+  qSave(); qDraw(); qPoll(); return it;
+}
+function qDraw() {
+  show('#queueBox', Q.length);
+  $('#papers').innerHTML = ['neko', 'multi'].map(p => {
+    const all = Q.filter(x => paperOf(x.job.kind) === p && !x.printed), ok = all.filter(x => x.job.state === '完了'), wait = all.filter(x => ACTIVE.test(x.job.state)).length;
+    if (!ok.length) return '';
+    const open = ok.some(x => x.opened);
+    return '<div class="paper ' + p + '"><div class="t2">' + esc(PAPER[p === 'neko' ? 'neko' : 'taq']) + '：' + ok.length + ' 件</div>'
+      + (wait ? '<div class="note">あと ' + wait + ' 件を作っています</div>' : '')
+      + '<div class="note">印刷の前に、この用紙をセットしてください。' + ok.map(x => x.n + '番').join('、') + 'の順に出ます。</div>'
+      + '<button class="pri big" style="margin-top:8px" data-print="' + p + '">まとめて印刷する（' + ok.length + ' 件）</button>'
+      + (open ? '<button class="big" style="margin-top:8px" data-done="' + p + '">印刷できた（一覧を片づける）</button>' : '') + '</div>';
+  }).join('');
+  $('#queue').innerHTML = [...Q].reverse().map(x => {
+    const s = x.job, act = ACTIVE.test(s.state), ok = s.state === '完了', olds = [].concat(s.old || []).filter(Boolean);
+    return '<div class="q-item"><span class="q-no">' + x.n + '</span><div class="q-body"><b>' + esc(x.name || s.order) + '</b><br>'
+      + (s.op === 'add' ? '宅急便を ' + esc(s.count) + ' 枚増やす' : esc(KIND[x.from] || '') + ' → <span class="kindtag k-' + esc(s.kind) + '">' + esc(KIND[s.kind] || s.kind) + '</span>' + (s.count > 1 ? ' ' + esc(s.count) + ' 箱' : ''))
+      + '<br><span class="q-st ' + (ok ? 'ok' : act ? '' : 'ng') + '">' + (act ? '<span class="spin"></span>' + esc(s.state) : ok ? (x.printed ? '印刷済み' : 'できました') : esc(s.state + '：' + (s.msg || ''))) + '</span>'
+      + (ok ? '　' + esc((s.nos || []).map(fmtNo).join('、')) : '')
+      + (ok && olds.length ? '<br><span class="note">古い送り状 ' + esc(olds.map(fmtNo).join('、')) + ' は捨ててください</span>' : '')
+      + (ok && s.msg ? '<br><span class="note">事務所へのお知らせ：' + esc(s.msg) + '</span>' : '')
+      + (ok && x.printed ? '<br><button data-again="' + x.n + '">もう一度印刷に入れる</button>' : '')
+      + (!ok && !act ? '<br><button data-del="' + x.n + '">一覧から消す</button>' : '') + '</div></div>';
+  }).join('');
+}
+let QT = 0, QB = false;
+async function qPoll() {
+  if (QB) return; QB = true; clearTimeout(QT);
+  try {
+    for (const x of Q.filter(x => ACTIVE.test(x.job.state))) {
+      try { const j = await api({ action: 'rl_status', id: x.job.id }); if (j.job) x.job = j.job; } catch (e) {}
+    }
+    qSave(); qDraw();
+  } finally { QB = false; if (Q.some(x => ACTIVE.test(x.job.state))) QT = setTimeout(qPoll, 4000); }
+}
+$('#queueBox').addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const d = b.dataset;
+  if (d.again) { const x = Q.find(x => x.n === +d.again); x.printed = false; x.opened = false; }
+  if (d.del) Q = Q.filter(x => x.n !== +d.del);
+  if (d.done) Q.forEach(x => { if (paperOf(x.job.kind) === d.done && x.opened) { x.printed = true; x.opened = false; } });
+  if (d.print) {
+    const ls = Q.filter(x => paperOf(x.job.kind) === d.print && !x.printed && x.job.state === '完了').sort((a, b) => a.n - b.n);
+    b.disabled = true; b.textContent = '送り状を読み込んでいます…';
+    try {
+      const got = await Promise.all(ls.map(x => getPdf(x.job.id).catch(err => { throw new Error(x.n + ' 番：' + err.message); })));
+      openPdf(got.length === 1 ? got[0].u8 : mergePdf(got.map(g => g.u8)), 'okurijo_' + ls.length + 'ken.pdf');
+      ls.forEach(x => x.opened = true);
+      say('PDF を開きました（' + ls.length + ' 件）。用紙を確かめてから印刷してください', 'good');
+    } catch (err) { say('印刷用の PDF を作れませんでした：' + err.message, 'bad'); alert('印刷用の PDF を作れませんでした：' + err.message); }
+  }
+  qSave(); qDraw();
+});
+async function getPdf(id) {
+  const j = await api({ action: 'rl_pdf', id }, 60000);
+  const bin = atob(j.data), u8 = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+  return { u8, name: j.name };
+}
+function openPdf(u8, name) {
+  const url = URL.createObjectURL(new Blob([u8], { type: 'application/pdf' }));
+  const w = window.open(url, '_blank');
+  if (!w) { const a = document.createElement('a'); a.href = url; a.download = name || 'okurijo.pdf'; document.body.appendChild(a); a.click(); a.remove(); }
+}
+// PDF をつなぐ（番号を付け替えて並べるだけ。中の絵には触らない）。昔ながらの目次（xref 表）の PDF だけ。違う形ならエラーにして、混ざった紙を出さない
+function mergePdf(list) {
+  const L1 = u => { let s = ''; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return s; };
+  const objs = [], kids = []; let base = 2;
+  for (const u of list) {
+    const s = L1(u), sx = +(s.slice(s.lastIndexOf('startxref')).match(/startxref\s+(\d+)/) || [])[1];
+    if (!sx || s.substr(sx, 4) !== 'xref' || /\/Encrypt\b|\/ObjStm\b/.test(s) || s.split('startxref').length !== 2) throw new Error('この PDF はつなげません（1件ずつ印刷してください）');
+    const re = /(\d+) (\d+)\s*[\r\n]+((?:\d{10} \d{5} [nf][ \r\n]{1,2})+)/g; re.lastIndex = sx + 4;
+    const at = []; let m, max = 0;
+    while ((m = re.exec(s))) m[3].match(/\d{10} \d{5} [nf]/g).forEach((l, i) => { if (l[17] === 'n') at.push([+m[1] + i, +l.slice(0, 10)]); });
+    const off = at.map(x => x[1]).concat(sx).sort((a, b) => a - b); let pages = 0;
+    for (const [no, o] of at) {
+      max = Math.max(max, no);
+      const raw = s.slice(o, off[off.indexOf(o) + 1]), h = raw.match(/^\s*(\d+) \d+ obj/), end = raw.lastIndexOf('endobj');
+      if (!h || +h[1] !== no || end < 0) throw new Error('この PDF はつなげません（1件ずつ印刷してください）');
+      const st = raw.search(/>>\s*stream\r?\n/), cut = st < 0 ? end : st;
+      let head = raw.slice(h[0].length, cut).replace(/(\d+) (\d+) R\b/g, (_, a) => (+a + base) + ' 0 R');
+      if (/\/Type\s*\/Page\b/.test(head)) { if (!/\/MediaBox/.test(head)) throw new Error('この PDF はつなげません（1件ずつ印刷してください）'); head = head.replace(/\/Parent\s+\d+ 0 R/, '/Parent 2 0 R'); kids.push(no + base); pages++; }
+      objs.push([no + base, head + raw.slice(cut, end)]);
+    }
+    if (!pages) throw new Error('この PDF はつなげません（1件ずつ印刷してください）');
+    base += max;
+  }
+  let out = '%PDF-1.7\n%\xe2\xe3\xcf\xd3\n'; const pos = {};
+  const put = (n, b) => { pos[n] = out.length; out += n + ' 0 obj' + b + '\nendobj\n'; };
+  put(1, '\n<</Type/Catalog/Pages 2 0 R>>'); put(2, '\n<</Type/Pages/Count ' + kids.length + '/Kids[' + kids.map(k => k + ' 0 R').join(' ') + ']>>');
+  objs.forEach(o => put(o[0], o[1]));
+  const sx = out.length, N = base + 1; out += 'xref\n0 ' + N + '\n0000000000 65535 f \n';
+  for (let i = 1; i < N; i++) out += pos[i] ? String(pos[i]).padStart(10, '0') + ' 00000 n \n' : '0000000000 00000 f \n';
+  out += 'trailer\n<</Size ' + N + '/Root 1 0 R>>\nstartxref\n' + sx + '\n%%EOF\n';
+  const r = new Uint8Array(out.length); for (let i = 0; i < out.length; i++) r[i] = out.charCodeAt(i); return r;
+}
+window.__rl = { mergePdf };
 $('#setOk').onchange = () => { $('#printBtn').disabled = !$('#setOk').checked; };
 $('#printBtn').onclick = async () => {
   $('#printBtn').disabled = true; const old = $('#printBtn').textContent; $('#printBtn').textContent = '送り状を読み込んでいます…';
   try {
-    const j = await api({ action: 'rl_pdf', id: JOB.id }, 60000);
-    const bin = atob(j.data), u8 = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
-    const url = URL.createObjectURL(new Blob([u8], { type: 'application/pdf' }));
-    const w = window.open(url, '_blank');
-    if (!w) { const a = document.createElement('a'); a.href = url; a.download = j.name || 'okurijo.pdf'; document.body.appendChild(a); a.click(); a.remove(); }
+    const g = await getPdf(JOB.id); openPdf(g.u8, g.name);
     say('PDF を開きました。用紙を確かめてから印刷してください', 'good');
   } catch (e) { say('送り状を読み込めませんでした：' + e.message, 'bad'); alert('送り状を読み込めませんでした：' + e.message); }
   $('#printBtn').textContent = old; $('#printBtn').disabled = !$('#setOk').checked;
@@ -378,7 +500,7 @@ async function liveScan(title, formats, onHit) {
 }
 $('#camBtn').onclick = () => liveScan('送り状か注文のバーコード', ['Codabar', 'Code128', 'ITF', 'Code39', 'QRCode'], t => lookup(t.replace(/^[A-Da-d]|[A-Da-d]$/g, '')));
 
-(async () => { reset(); if (!(await rk())) say('梱包場の QR コードから一度開いてください（合言葉が入っていません）', 'bad'); })();
+(async () => { reset(); qDraw(); qPoll(); if (!(await rk())) say('梱包場の QR コードから一度開いてください（合言葉が入っていません）', 'bad'); })();
 }
 </script>
 </body>
