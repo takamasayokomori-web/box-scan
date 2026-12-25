@@ -176,7 +176,7 @@ header .note{color:#d5dbdb}
 <script src="zxing-reader.js"></script>
 <script>
 {
-const VER = '20261225b';
+const VER = '20261225c';
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const say = (t, c) => { const e = $('#status'); e.textContent = t || ''; e.className = c || ''; if (!$('#live').hidden) $('#liveMsg').textContent = t || '赤い線をバーコードに合わせてください'; };
@@ -412,7 +412,19 @@ async function getPdf(id) {
   const j = await api({ action: 'rl_pdf', id }, 60000);
   const bin = atob(j.data), u8 = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
-  return { u8, name: j.name };
+  return { u8: unmask(u8), name: j.name };
+}
+// ヤマトの送り状 PDF は、紙全体を白い目隠しの欄（$Mask…）で覆い、開いたときに PDF の中のプログラムで外す作り。
+// Android の表示・印刷ではそのプログラムが動かず、画面も紙も真っ白になる（12/25 廣田さんの端末）。目隠しの欄だけを、長さを変えずに消す。有効期限（発行から24時間）はそのまま守る
+function unmask(u8) {
+  let s = ''; for (let i = 0; i < u8.length; i += 8192) s += String.fromCharCode.apply(null, u8.subarray(i, i + 8192));
+  if (!/\$\0?M\0?a\0?s\0?k/.test(s)) return u8;
+  const lim = (s.replace(/\0/g, '').match(/s\s*<=\s*"(\d{12})"/) || [])[1];
+  const d = new Date(), z = n => String(n).padStart(2, '0'), now = d.getFullYear() + z(d.getMonth() + 1) + z(d.getDate()) + z(d.getHours()) + z(d.getMinutes());
+  if (lim && now > lim) throw new Error('この送り状の PDF は有効期限（' + lim.replace(/^\d{4}(..)(..)(..)(..)$/, '$1/$2 $3:$4') + '）を過ぎています。もう一度作り直してください');
+  const out = u8.slice(), re = /\/Annots\s*\[[\d\sR]*\]/g; let m;
+  while ((m = re.exec(s))) out.fill(32, m.index, m.index + m[0].length);
+  return out;
 }
 function openPdf(u8, name) {
   const url = URL.createObjectURL(new Blob([u8], { type: 'application/pdf' }));
@@ -451,7 +463,7 @@ function mergePdf(list) {
   out += 'trailer\n<</Size ' + N + '/Root 1 0 R>>\nstartxref\n' + sx + '\n%%EOF\n';
   const r = new Uint8Array(out.length); for (let i = 0; i < out.length; i++) r[i] = out.charCodeAt(i); return r;
 }
-window.__rl = { mergePdf };
+window.__rl = { mergePdf, unmask };
 $('#setOk').onchange = () => { $('#printBtn').disabled = !$('#setOk').checked; };
 $('#printBtn').onclick = async () => {
   $('#printBtn').disabled = true; const old = $('#printBtn').textContent; $('#printBtn').textContent = '送り状を読み込んでいます…';
