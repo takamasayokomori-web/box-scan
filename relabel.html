@@ -141,7 +141,7 @@ header .note{color:#d5dbdb}
     <div class="note" style="margin-top:6px">今の送り状はそのまま使います。増やした箱の分だけ、新しい送り状が出ます。</div>
   </div>
   <div id="summary"></div>
-  <button class="pri big" id="doBtn" disabled>作り直す</button>
+  <button class="pri big" id="doBtn" disabled>送り状を作る</button>
   <button class="big" id="resetBtn" style="margin-top:8px">やめる（次の注文を読む）</button>
 </section>
 
@@ -176,7 +176,7 @@ header .note{color:#d5dbdb}
 <script src="zxing-reader.js"></script>
 <script>
 {
-const VER = '20261225a';
+const VER = '20261225b';
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const say = (t, c) => { const e = $('#status'); e.textContent = t || ''; e.className = c || ''; if (!$('#live').hidden) $('#liveMsg').textContent = t || '赤い線をバーコードに合わせてください'; };
@@ -302,7 +302,7 @@ $('#doBtn').onclick = async () => {
   try {
     const j = await api(Object.assign({ action: 'rl_request', order: REC.o, rid: VER + '-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) }, body));
     const it = qAdd(j.job); reset();
-    say('' + it.n + ' 番で受け付けました。続けて次の送り状を読めます', 'good');
+    say(qLeft().length === 1 ? '裏で作っています。1件だけなら、このまま待つと下に印刷ボタンが出ます。続けて次も読めます' : it.n + ' 番を裏で作っています。続けて次を読めます', 'good');
   } catch (e) { say(e.message, 'bad'); alert(e.message); $('#doBtn').disabled = false; }
 };
 
@@ -336,6 +336,7 @@ const QKEY = 'rl-queue';
 let Q = [];
 try { Q = (JSON.parse(localStorage.getItem(QKEY)) || []).filter(x => Date.now() - x.at < 5.5 * 3600e3); } catch (e) {}   // PDF は受け口で6時間で消える
 const qSave = () => { try { localStorage.setItem(QKEY, JSON.stringify(Q)); } catch (e) {} };
+const qLeft = () => Q.filter(x => !x.printed && (ACTIVE.test(x.job.state) || x.job.state === '完了'));   // 作れなかった依頼は数えない
 const paperOf = k => k === 'neko' ? 'neko' : 'multi';
 function qAdd(job) {
   let it = Q.find(x => x.job.id === job.id);
@@ -352,11 +353,11 @@ function qDraw() {
   $('#papers').innerHTML = ['neko', 'multi'].map(p => {
     const all = Q.filter(x => paperOf(x.job.kind) === p && !x.printed), ok = all.filter(x => x.job.state === '完了'), wait = all.filter(x => ACTIVE.test(x.job.state)).length;
     if (!ok.length) return '';
-    const open = ok.some(x => x.opened);
+    const open = ok.some(x => x.opened), one = qLeft().length === 1;
     return '<div class="paper ' + p + '"><div class="t2">' + esc(PAPER[p === 'neko' ? 'neko' : 'taq']) + '：' + ok.length + ' 件</div>'
       + (wait ? '<div class="note">あと ' + wait + ' 件を作っています</div>' : '')
-      + '<div class="note">印刷の前に、この用紙をセットしてください。' + ok.map(x => x.n + '番').join('、') + 'の順に出ます。</div>'
-      + '<button class="pri big" style="margin-top:8px" data-print="' + p + '">まとめて印刷する（' + ok.length + ' 件）</button>'
+      + '<div class="note">印刷の前に、この用紙をセットしてください。' + (one ? '' : ok.map(x => x.n + '番').join('、') + 'の順に出ます。') + '</div>'
+      + '<button class="pri big" style="margin-top:8px" data-print="' + p + '">' + (one ? '印刷する' : 'まとめて印刷する（' + ok.length + ' 件）') + '</button>'
       + (open ? '<button class="big" style="margin-top:8px" data-done="' + p + '">印刷できた（一覧を片づける）</button>' : '') + '</div>';
   }).join('');
   $('#queue').innerHTML = [...Q].reverse().map(x => {
@@ -373,12 +374,20 @@ function qDraw() {
 }
 let QT = 0, QB = false;
 async function qPoll() {
-  if (QB) return; QB = true; clearTimeout(QT);
+  if (QB) return; QB = true; clearTimeout(QT); const fin = [];
   try {
     for (const x of Q.filter(x => ACTIVE.test(x.job.state))) {
       try { const j = await api({ action: 'rl_status', id: x.job.id }); if (j.job) x.job = j.job; } catch (e) {}
+      if (!ACTIVE.test(x.job.state)) fin.push(x);
     }
     qSave(); qDraw();
+    // 1件だけの変更：できたら印刷ボタンまで画面を送る（次を読んでいる最中は動かさない）
+    const left = qLeft();
+    if (fin.length && left.length <= 1 && !left.some(x => ACTIVE.test(x.job.state)) && $('#orderBox').classList.contains('hidden') && $('#live').hidden && !$('#codeIn').value) {
+      const ok = fin[0].job.state === '完了';
+      say(ok ? '送り状ができました。用紙をセットして印刷してください' : '送り状を作れませんでした。下の一覧を見てください', ok ? 'good' : 'bad');
+      $('#queueBox').scrollIntoView({ block: 'start', behavior: 'smooth' });
+    }
   } finally { QB = false; if (Q.some(x => ACTIVE.test(x.job.state))) QT = setTimeout(qPoll, 4000); }
 }
 $('#queueBox').addEventListener('click', async e => {
